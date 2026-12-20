@@ -130,4 +130,4 @@ python3 analyze.py
 
 Edit the [source modules](assets/) and rebuild the checked-in bundle. To modify the C kernels, run `sh assets/raster/build.sh` and `sh assets/raster/build-force.sh` with a wasm32-capable Clang and wasm-ld before rebuilding. The tests use @napi-rs/canvas. The demo uses no external packages.
 
-Tenra grew out of [LargeGraphs.jl](https://github.com/HarryLuUMN/LargeGraphs.jl) and its [WebGPU layout experiment](https://github.com/HarryLuUMN/LargeGraphs.jl/tree/83424d457132a123d75df51b0b234f3fab070cbe/benchmarks/gpu-grid). The archived trials come from that experiment. The standalone API and demo are new to Tenra.
+Tenra grew out of [Tenra.jl](https://github.com/HarryLuUMN/tenra.jl) (formerly LargeGraphs.jl) and its [WebGPU layout experiment](https://github.com/HarryLuUMN/tenra.jl/tree/83424d457132a123d75df51b0b234f3fab070cbe/benchmarks/gpu-grid). The archived trials come from that experiment. The standalone API and demo are new to Tenra.

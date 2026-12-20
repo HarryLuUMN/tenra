@@ -1,0 +1,11 @@
+{
+  "name":"tenra",
+  "private":true,
+  "version":"0.1.0",
+  "license":"MIT",
+  "scripts":{
+    "build":"node build.cjs",
+    "test":"node test/packed.cjs && node test/offline-raster.cjs && node test/force.cjs && node test/tenra.cjs"
+  },
+  "devDependencies":{"@napi-rs/canvas":"0.1.97"}
+}

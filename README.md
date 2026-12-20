@@ -17,6 +17,25 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
+## Starweave
+
+Open [starweave.html](starweave.html) from the extracted archive or save the raw HTML locally. The single file includes the renderer and a seeded synthetic network. It runs offline with WebGL 2 and floating-point color targets.
+
+Choose **Pulse** to send a wave through seven spiral communities. Drag a star to pull on its neighbors, hold Shift while dragging to pan, or scroll to zoom. Select a constellation name to fly in. **Orbit** starts a camera tour.
+
+Each node has two outgoing links. A GPU pass integrates damped springs, a restoring force toward the spiral layout, a slow moving field and pointer forces. All nodes and links are submitted each frame with links enabled. An HDR pass keeps dense regions colored. This scene uses a designed starting layout, separate from the WebGPU layout benchmark below.
+
+**Find limit** sweeps preset sizes up to four million nodes with motion, links, pan and zoom enabled. It chooses the largest tested tier averaging at least 55 FPS with a 95th percentile frame interval of at most 22 ms. Each tier runs for 3.2 seconds including 0.6 seconds of warmup. Timing uses browser animation callbacks and excludes graph construction and the final GPU state check. Keep the window visible. Results vary with device, window size and refresh rate.
+
+The default is **1,750,000 nodes and 3,500,000 links**. A local Microsoft Edge run on macOS at a 1788 × 1101 drawing buffer yielded the following results. To repeat this short sweep, open `starweave.html#bench=1750000`. These are interaction timings for this scene only.
+
+| Nodes | Average FPS | p95 interval |
+| ---: | ---: | ---: |
+| 1,750,000 | 68.7 | 17.6 ms |
+| 2,000,000 | 58.6 | 25.0 ms |
+| 2,500,000 | 49.2 | 25.5 ms |
+| 3,000,000 | 41.5 | 33.4 ms |
+
 ## Explore the demo
 
 Extract the [ZIP archive](https://github.com/HarryLuUMN/tenra/archive/refs/heads/main.zip) and open [index.html](index.html) in a desktop browser. Start with 480 nodes or switch to 5,000 or 50,000. Everything runs locally.

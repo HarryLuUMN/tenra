@@ -2,7 +2,7 @@
   <img src="docs/tenra.webp" width="100%" alt="天羅 · Tenra — a star weaver draws a network of constellations">
 </p>
 
-<h1 align="center">Tenra · Interactive network visualization</h1>
+<h1 align="center">Tenra · Network Visualization Engine for Fast Redering</h1>
 
 <p align="center">
   Explore a graph in your browser with one JavaScript file.<br>

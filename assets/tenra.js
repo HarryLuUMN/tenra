@@ -81,5 +81,5 @@
       device.destroy();
     }
   }
-  window.Tenra={render,layoutGPU,force:window.LargeGraphsForce.create};
+  window.Tenra={render,layoutGPU,adjacency,force:window.LargeGraphsForce.create};
 })();

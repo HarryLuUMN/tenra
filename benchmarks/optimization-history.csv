@@ -1,0 +1,26 @@
+operation,0428fa3_ms,606553e_ms,speedup,faster_pairs,total_pairs
+Audited Grid32 / step,0.46035,0.31190,1.476,8,8
+layoutGPU Grid32 / 300 steps,205.50000,127.65000,1.610,6,6
+Audited Grid256 / step,0.61110,0.43215,1.414,8,8
+layoutGPU Grid256 / 300 steps,273.25000,186.05000,1.469,6,6
+Host only 50000 / call,5.41604,0.73792,7.340,10,10
+Host only 250000 / call,24.77040,4.63481,5.344,10,10
+Host only 1000000 / call,99.68331,21.88896,4.554,10,10
+Force 500 uniform / step,0.11487,0.07514,1.529,11,11
+Force 5000 uniform / step,2.00833,0.98521,2.038,11,11
+Force 50000 uniform / step,23.03117,11.61979,1.982,11,11
+Force 50000 cluster / step,23.38050,11.66667,2.004,11,11
+Raster 3000/9000 1x redraw,3.26087,2.81812,1.157,21,21
+Raster 10000/30000 1x redraw,9.85800,8.21233,1.200,19,21
+Raster 10000/30000 2.5x redraw,20.91967,16.32050,1.282,20,21
+Raster 10000/30000 8x redraw,13.39821,7.66683,1.748,21,21
+Raster 51200/102400 1x redraw,7.44238,6.08675,1.223,21,21
+Raster 51200/102400 2x zoom,7.75917,6.63150,1.170,21,21
+Raster 10000/0 1x redraw,0.84833,0.60842,1.394,20,21
+Raster 10000/30000 1x pan,0.08975,0.08825,1.017,12,21
+Starweave generation,285.15996,20.33850,14.021,10,10
+Starweave pick,11.35000,2.00000,5.675,12,12
+Starweave 1x links=True / frame,19.45000,17.22500,1.129,9,9
+Starweave 2.5x links=True / frame,12.25833,10.85000,1.130,9,9
+Starweave 8x links=True / frame,8.55000,6.92500,1.235,9,9
+Starweave 1x links=False / frame,3.68333,3.65833,1.007,5,9

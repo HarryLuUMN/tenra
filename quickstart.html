@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenra · 我的网络</title>
+<style>
+body{max-width:1080px;margin:4vh auto;padding:0 4vw;background:#f3f6fc;color:#142344;font:15px system-ui}
+header{display:flex;align-items:center;flex-wrap:wrap;gap:10px}h2{margin-right:auto}
+button{cursor:pointer;background:white;color:inherit;border:1px solid #cdd8ea;border-radius:8px;padding:9px 16px}button:first-of-type{background:#264cbb;color:white}
+#graph{background:white;height:65vh;min-height:260px;border-radius:15px;overflow:hidden}p{color:#536885}
+</style>
+<header><h2>天羅 · Tenra</h2><button id="run">运行力模拟</button><button id="stop">暂停</button><button id="reset">重置</button></header>
+<div id="graph"></div>
+<p>拖动节点来改变布局，拖动空白处平移，滚轮缩放。</p>
+<script src="./tenra.js"></script>
+<script>
+// 换成自己的数据。每个节点的 id 唯一，边的两个端点使用相同类型的 id。
+const nodes = [
+  {id:'A', x:0, y:1}, {id:'B', x:1, y:2}, {id:'C', x:1, y:0},
+  {id:'D', x:2, y:1}, {id:'E', x:3, y:2}, {id:'F', x:3, y:0},
+  {id:'G', x:4, y:1}
+];
+const links = [
+  ['A','B'], ['A','C'], ['B','C'], ['B','D'], ['C','D'],
+  ['D','E'], ['D','F'], ['E','F'], ['E','G'], ['F','G']
+];
+
+// 转成 Tenra 需要的坐标数组和从 0 开始的节点编号。
+const ids = new Map(nodes.map((node, i) => [node.id, i]));
+if (ids.size !== nodes.length) throw Error('节点 id 不能重复');
+const xy = new Float32Array(nodes.flatMap(node => [node.x, node.y]));
+const edges = new Uint32Array(links.flatMap(pair => pair.map(id => {
+  if (!ids.has(id)) throw Error('找不到节点 ' + id);
+  return ids.get(id);
+})));
+
+function draw() {
+  return Tenra.render('graph', xy, edges, {
+    nodeColor:'#284abb', edgeColor:'#8ba1d0', size:2,
+    simulation:{autostart:false, distance:95}
+  });
+}
+let view = draw();
+document.getElementById('run').onclick = () => view.motion.restart();
+document.getElementById('stop').onclick = () => view.motion.stop();
+document.getElementById('reset').onclick = () => { view = draw(); };
+</script>
+</html>

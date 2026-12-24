@@ -2,7 +2,7 @@
   <img src="docs/tenra.webp" width="100%" alt="天羅 · Tenra — a star weaver draws a network of constellations">
 </p>
 
-<h1 align="center">Tenra · Network Visualization Engine for Fast Redering</h1>
+<h1 align="center">Tenra · Network Visualization Engine for Fast Rendering</h1>
 
 <p align="center">
   Explore a graph in your browser with one JavaScript file.<br>
@@ -19,11 +19,13 @@
 
 ## Starweave
 
+[Download the comparison gallery](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/benchmarks/galaxy/Starweave-Gallery.html) and open the saved HTML in Edge or Chrome. Use the shared WASM layout to compare renderers or the end-to-end mode to compare live systems. [Gallery controls and measurements](benchmarks/galaxy/README.md)
+
 Open [starweave.html](starweave.html) from the extracted archive or save the raw HTML locally. The single file includes the renderer and a seeded synthetic network. It runs offline with WebGL 2 and floating-point color targets.
 
 Choose **Pulse** to send a wave through seven spiral communities. Drag a star to pull on its neighbors, hold Shift while dragging to pan, or scroll to zoom. Select a constellation name to fly in. **Orbit** starts a camera tour.
 
-Each node has two outgoing links. A GPU pass integrates damped springs, a restoring force toward the spiral layout, a slow moving field and pointer forces. Every active step updates all nodes and springs. Zooming past a community skips its offscreen stars and internal lines while keeping its links to other communities. An HDR pass keeps dense regions colored. This scene uses a designed starting layout, separate from the WebGPU layout benchmark below.
+Each node has two outgoing links. A GPU pass integrates damped springs, a restoring force toward the spiral layout and pointer forces. Every active step updates all nodes and springs. Zooming past a community skips its offscreen stars and internal lines while keeping its links to other communities. An HDR pass keeps dense regions colored. This scene uses a designed starting layout, separate from the WebGPU layout benchmark below.
 
 **Find limit** sweeps preset sizes up to four million nodes with motion, links, pan and zoom enabled. It chooses the largest tested tier averaging at least 55 FPS with a 95th percentile frame interval of at most 22 ms. Each tier runs for 3.2 seconds including 0.6 seconds of warmup. Timing uses browser animation callbacks and excludes graph construction and the final GPU state check. Keep the window visible. Results vary with device, window size and refresh rate.
 
@@ -45,6 +47,8 @@ Extract the [ZIP archive](https://github.com/HarryLuUMN/tenra/archive/refs/heads
 <p align="center"><sub>903 nodes · 1,542 edges · Synthetic network rendered by Tenra’s WebAssembly rasterizer</sub></p>
 
 ## Quick start
+
+[Download Tenra-Starter.zip](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/Tenra-Starter.zip), extract it and open [quickstart.html](quickstart.html) in your browser.
 
 Copy [tenra.js](tenra.js) next to your HTML file. The script includes the WebAssembly kernels and runs without a package manager, CDN or build step.
 
@@ -101,6 +105,8 @@ WebGPU requires a compatible adapter and a secure browser context. If a local fi
 Omit `simulation` for fixed positions. Pass `simulation: true` for automatic motion or `{ autostart: false }` as its value to start on drag. Color options accept six-digit hex strings. Use `colors` with one packed 0xRRGGBB Uint32 per node for individual colors. Marker size is a multiplier in (0, 2]. Remount after resizing the container.
 
 ## Performance
+
+[Optimization history (中文)](benchmarks/optimization-history.md) · [25 paired measurements (CSV)](benchmarks/optimization-history.csv)
 
 On an Apple M4 Pro, a **300-step WebGPU layout** of 94,893 nodes and 3,260,967 undirected edges took **127.65 ms** with Grid32, down from 205.50 ms. This measures the public call through returned coordinates, including graph preparation and GPU setup.
 

@@ -1,0 +1,84 @@
+<!doctype html><meta charset=utf-8><title>Starweave replay</title>
+<style>body{background:#030610;color:white;margin:0;font:15px monospace}#plot,.large-graphs-jl-stage{width:1200px;height:800px}#plot{position:relative;overflow:hidden}pre{position:fixed;right:10px;top:0;background:#10182c;padding:12px;z-index:1000}</style>
+<div id="plot"></div><pre id="log">Loading</pre>
+<script>
+Object.defineProperty(window,'devicePixelRatio',{value:1});
+const get=HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext=function(t,o){return get.call(this,t,t.startsWith('webgl')?{...o,preserveDrawingBuffer:true}:o)};
+window.Tenra={};
+var palette=['#72b9ff','#ff9471','#48ebde','#ba89ff','#ffcc70','#8696ff','#ff81bc'],groups,rgba,packed;
+</script><script src=adapters.js></script><script src=lg.js></script><script src=atlas.js></script><script src=extras.js></script>
+<script>
+const query=new URLSearchParams(location.search),[name,count]=query.get('run').split('-'),n=+count;
+const plot=document.querySelector('#plot'),log=document.querySelector('#log'),id=name+'-'+n;
+const pause=t=>new Promise(r=>setTimeout(r,t));
+const tick=()=>new Promise(requestAnimationFrame);
+const send=(type,body)=>fetch('/'+type+'/'+id,{method:'POST',body});
+const read=async(ext,T)=>new T(await (await fetch('/inputs/'+n+'.'+ext)).arrayBuffer());
+const heap=()=>Math.round((performance.memory?.usedJSHeapSize||0)/1048576);
+const snap=document.createElement('canvas');snap.width=1200;snap.height=800;
+const ctx=snap.getContext('2d',{willReadFrequently:true});
+function collect(root){
+ const els=[...root.querySelectorAll('canvas')];
+ for(const e of root.querySelectorAll('*'))if(e.shadowRoot)els.push(...collect(e.shadowRoot));
+ return els;
+}
+function capture(root=plot){
+ ctx.fillStyle='#030610';ctx.fillRect(0,0,1200,800);
+ const layers=collect(root).filter(c=>c.clientWidth>150&&c.clientHeight>100&&getComputedStyle(c).display!=='none');
+ for(const c of layers)ctx.drawImage(c,0,0,1200,800);
+ let p=ctx.getImageData(0,0,1200,800).data,ink=0;
+ for(let i=0;i<p.length;i+=16)if(Math.abs(p[i]-p[0])+Math.abs(p[i+1]-p[1])+Math.abs(p[i+2]-p[2])>22)ink++;
+ return ink;
+}
+async function run(){
+ log.textContent=id;await send('start','');
+ const xy=await read('xy',Float32Array),ij=await read('ij',Uint32Array);
+ groups=await read('colors',Uint8Array);packed=new Uint32Array(n);rgba=new Float32Array(n*4);
+ for(let i=0;i<n;i++){let c=packed[i]=parseInt(palette[groups[i]].slice(1),16);rgba[4*i]=(c>>16)/255;rgba[4*i+1]=(c>>8&255)/255;rgba[4*i+2]=(c&255)/255;rgba[4*i+3]=1}
+ const rest=name==='Tenra'?await read('rest',Float32Array):null,targets=rest?await read('targets',Uint32Array):null;
+ if(name==='LargeGraphs')plot.innerHTML='<div class="large-graphs-jl-stage"></div>';
+ let move,root=plot,force;
+ const start=performance.now();
+ if(name==='Tenra'){
+ const c=document.createElement('canvas');c.width=1200;c.height=800;plot.append(c);
+ const g=Tenra.atlas(c,palette.map(v=>v.slice(1).match(/../g).map(x=>parseInt(x,16)/255)));g.load(n,rest,targets,[0,.35,.5,.62,.78,.88,.94,1].map(t=>Math.round(t*n)));
+ move=(k,x,dt=0)=>g.frame([-x/(355*k),0,k/1.69,k*1.5/1.69],[1,dt,-1],[0,0,.1,0],[0,0,1,1],true,k);move(1,0);force=()=>move(1,0,1);
+ }else if(name==='NetVsimple'){
+ const keep=[];
+ for(let i=0;i<n;i++)if(!i||groups[i]!==groups[i-1])keep.push(i);
+ const skip=new Set(keep.flatMap(i=>[4*i+6,4*i+8,4*i+10]));
+ let a=0;
+ for(let j=0;j<ij.length;j+=2)if(!skip.has(j)){ij[a++]=ij[j];ij[a++]=ij[j+1]}
+ move=await methods.NetV(plot,xy,ij.subarray(0,a));
+ }else if(window.methods[name])move=await methods[name](plot,xy,ij);
+ else if(window.extra?.[name])move=await extra[name](plot,xy,ij);
+ else{
+ const f=document.createElement('iframe');f.width=1200;f.height=800;plot.append(f);
+ await new Promise(r=>{f.onload=r;f.src='/'+id+'.html'});root=f.contentDocument;
+ for(let i=0;i<90;i++){await pause(175);if(capture(root)>900){await pause(800);break}}
+ }
+ if(name!=='GraphWaGu'){await tick();await tick()}
+ const ink=capture(root),ms=performance.now()-start;
+ if(ink<80)throw Error('No readable canvas, ink='+ink);
+ await send('shot',await new Promise(r=>snap.toBlob(r)));
+ const stats={ms,ink,heap:heap()};
+ await send('stat',JSON.stringify(stats));
+ if(move&&ms<12000){
+ for(const mode of ['pan','zoom','force']){
+ if(mode==='force'&&!force)continue;
+ const times=[];
+ for(let j=0;j<(n===1750000?4:6);j++){
+ let t=performance.now();
+ if(mode==='force')force();else await move(mode==='zoom'?1.15+.05*j:1,mode==='pan'?12*(j+1):0);
+ if(name!=='GraphWaGu')await tick();capture(root);times.push(performance.now()-t);
+ if(times.at(-1)>1500)break;
+ }
+ stats[mode]=times;
+ }
+ }
+ await send('stat',JSON.stringify(stats));
+ log.textContent=id+' complete';
+}
+run().catch(async e=>{log.textContent=id+' '+e;await send('error',String(e).slice(0,220))}).finally(async()=>{await pause(300);if(!query.has('single'))location.replace('/next')});
+</script>

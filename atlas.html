@@ -40,13 +40,13 @@ button:disabled,select:disabled{opacity:.42;cursor:wait}
 </style>
 <canvas id="map" aria-label="Interactive star network"></canvas><div id="glow"></div><div id="sky"></div><div id="tags"></div>
 <header><div><h1>天羅 Tenra <span>STARWEAVE</span></h1><small>01 &nbsp; / &nbsp; Synthetic galaxy &nbsp; · &nbsp; WebGL 2</small></div>
-<div class="row"><span class="mono" id="rate">Live</span>
+<div class="row"><span class="mono" id="rate">Paused</span>
 <select id="size" aria-label="Node count"></select><button id="bench">Find limit</button></div></header>
 <div id="rail" class="panel"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="home" aria-label="Fit graph">⌂</button></div>
 <div id="notice" role="status"></div>
 <div id="hint">Drag a star · Shift-drag to pan &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Select a constellation to fly in</div>
 <footer><div class="stats"><div><small>Nodes</small><strong id="nodes">—</strong></div><div><small>Links</small><strong id="edges">—</strong></div><div><small>Scale</small><strong id="scale">1.0×</strong></div></div>
-<nav class="panel"><button id="play">Ⅱ &nbsp;Pause</button><button id="lines">Hide links</button><button id="tour">Orbit</button><button id="reset">Reset</button><button id="pulse">✦ &nbsp;Pulse</button></nav></footer>
+<nav class="panel"><button id="play">▶ &nbsp;Play</button><button id="lines">Hide links</button><button id="tour">Orbit</button><button id="reset">Reset</button><button id="pulse">✦ &nbsp;Pulse</button></nav></footer>
 <script src="tenra.js"></script>
 <script>
 'use strict';
@@ -61,7 +61,7 @@ const clusters=[
   ['SAKURA',1.27,-.04,.19,'#ff81bc',1.25,.19]
 ];
 const palette=clusters.map(c=>c[4].slice(1).match(/../g).map(x=>parseInt(x,16)/255));
-let gpu,n,lastView,active=true,lines=true,tour=false,bench=false,focus=-1;
+let gpu,n,lastView,active=false,lines=true,tour=false,bench=false,focus=-1;
 let x=0,y=0,z=1,tx=0,ty=0,tz=1,unit=1,time=0,prev=0,frames=[],burst=[0,0,10,0],pointer=[0,0,.16,0],picked=-1,drag;
 const sizes=[50000,100000,250000,400000,450000,500000,600000,750000,875000,1000000,1250000,1500000,1750000,2000000,2500000,3000000,4000000];
 const fmt=x=>x.toLocaleString('en-US');
@@ -136,6 +136,11 @@ const tags=clusters.map((c,i)=>{
 function fly(i){focus=i;tx=clusters[i][1];ty=clusters[i][2];tz=.72/clusters[i][3]*1.5}
 function home(){stopTour();focus=-1;tx=ty=0;tz=1}
 function stopTour(){tour=false;$('tour').textContent='Orbit'}
+function resetView(){
+  home();play(false);burst=[0,0,10,0];pointer[3]=0;
+  x=y=time=0;z=1;lastView=null;
+  $('rate').textContent='Paused';
+}
 function pulse(){burst=[x,y,0,1];play(true)}
 function play(on){active=on;$('play').textContent=active?'Ⅱ  Pause':'▶  Play'}
 function draw(dt){
@@ -186,11 +191,11 @@ function zoom(mult,u=x,v=y){
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!bench)zoom(Math.exp(-e.deltaY*.0017),...world(e))},{passive:false});
 $('plus').onclick=()=>zoom(1.55);$('minus').onclick=()=>zoom(1/1.55);$('home').onclick=home;
-$('reset').onclick=()=>{home();pulse()};$('play').onclick=()=>play(!active);
+$('reset').onclick=()=>{build(n);resetView()};$('play').onclick=()=>play(!active);
 $('lines').onclick=()=>{lines=!lines;$('lines').textContent=lines?'Hide links':'Show links'};
 $('pulse').onclick=pulse;
 $('tour').onclick=()=>{if(tour)home();else{tour=true;play(true);$('tour').textContent='End orbit'}};
-$('size').onchange=()=>{build(+$('size').value);home();pulse()};
+$('size').onchange=()=>{build(+$('size').value);resetView()};
 window.onresize=resize;
 const nextFrame=()=>new Promise(requestAnimationFrame);
 const notice=$('notice');
@@ -244,14 +249,14 @@ async function calibrate(minimum=0){
   }catch(e){notice.textContent=e.message+'\n'+report.join('\n')}
   finally{
     controls.forEach(b=>b.disabled=false);
-    document.title="Tenra · Starweave";bench=false;home();build(best||sizes[0]);pulse();
+    document.title="Tenra · Starweave";bench=false;build(best||sizes[0]);resetView();
     const close=document.createElement('button');close.textContent='Explore';close.onclick=()=>notice.replaceChildren();
     notice.append(document.createElement('br'),close);
   }
 }
 $('bench').onclick=()=>calibrate();
 try{
-  resize();gpu=Tenra.atlas(canvas,palette);build(1750000);pulse();
+  resize();gpu=Tenra.atlas(canvas,palette);build(1750000);resetView();
   requestAnimationFrame(loop);
   if(location.hash.startsWith('#bench'))calibrate(Number(location.hash.split('=')[1])||0);
 }catch(e){notice.textContent=e.message}

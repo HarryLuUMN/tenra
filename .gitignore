@@ -3,3 +3,5 @@ node_modules/
 /pair-api.html
 /pair-grid.html
 /pair-star.html
+
+__pycache__/

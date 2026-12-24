@@ -203,12 +203,12 @@ async function prepare(device,n,csr,G,wide,seed,theta,allocated,audit=true){
   const pipes=await Promise.all(jobs.map(async([entryPoint,size])=>[await device.createComputePipelineAsync({
     layout:pipelineLayout,compute:{module,entryPoint}}),Math.ceil(size/128)]));
   const uniform=new Float32Array(4);
-  function batch(count,temperature){
+  function batch(count,temperature,source=0){
     uniform[0]=temperature;
     q.writeBuffer(temp,0,uniform);
     const enc=device.createCommandEncoder(),pass=enc.beginComputePass();
     for(let i=0;i<count;i++){
-      pass.setBindGroup(0,groups[i%2]);
+      pass.setBindGroup(0,groups[(source+i)%2]);
       for(let j=0;j<pipes.length;j++){pass.setPipeline(pipes[j][0]);pass.dispatchWorkgroups(pipes[j][1]);}
     }
     pass.end();q.submit([enc.finish()]);

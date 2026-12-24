@@ -1162,12 +1162,12 @@ async function prepare(device,n,csr,G,wide,seed,theta,allocated,audit=true){
   const pipes=await Promise.all(jobs.map(async([entryPoint,size])=>[await device.createComputePipelineAsync({
     layout:pipelineLayout,compute:{module,entryPoint}}),Math.ceil(size/128)]));
   const uniform=new Float32Array(4);
-  function batch(count,temperature){
+  function batch(count,temperature,source=0){
     uniform[0]=temperature;
     q.writeBuffer(temp,0,uniform);
     const enc=device.createCommandEncoder(),pass=enc.beginComputePass();
     for(let i=0;i<count;i++){
-      pass.setBindGroup(0,groups[i%2]);
+      pass.setBindGroup(0,groups[(source+i)%2]);
       for(let j=0;j<pipes.length;j++){pass.setPipeline(pipes[j][0]);pass.dispatchWorkgroups(pipes[j][1]);}
     }
     pass.end();q.submit([enc.finish()]);
@@ -1261,7 +1261,7 @@ window.TenraGrid={prepare};
       device.destroy();
     }
   }
-  window.Tenra={render,layoutGPU,force:window.LargeGraphsForce.create};
+  window.Tenra={render,layoutGPU,adjacency,force:window.LargeGraphsForce.create};
 })();
 
 (function(){
@@ -1311,9 +1311,9 @@ window.TenraGrid={prepare};
         vec2 ref=node(j).xy-p;
         vec2 diff=readState(j).xy-d;
         vec2 r=ref+diff;
-        float inv=inversesqrt(dot(r,r)+.000004);
-        float ratio=sqrt(dot(ref,ref)+.000004)*inv;
-        vec2 force=.012*diff+.014*r*clamp(1.-ratio,-2.,1.);
+        // A fixed natural length lets unequal edges relax without an external drive.
+        float strain=1.-(12./355.)*inversesqrt(dot(r,r)+.000004);
+        vec2 force=.014*r*clamp(strain,-2.,1.);
         return force*min(1.,.006/max(.00001,length(force)));
       }
       void main(){
@@ -1330,9 +1330,7 @@ window.TenraGrid={prepare};
         float l=length(a);
         float front=(l-wave.z)*10.;
         f+=a/max(l,.01)*(.009*wave.w*exp(-front*front));
-        float phase=clock.x*.9+base.z*2.4+dot(p,vec2(4.,3.));
-        vec2 wind=vec2(sin(phase),cos(phase*1.3))*.0011;
-        f+=wind-d*.024;
+        f-=d*.024;
         if(i==int(clock.z)){d=pointer.xy-p;v=vec2(0);}
         else{
           v=(v+f*clock.y)*exp(-.30*clock.y);
@@ -1413,7 +1411,7 @@ window.TenraGrid={prepare};
       gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     }
     const element=gl.createBuffer();
-    let n=0,H=0,turn=0,tex=[],fb=[],ranges=[];
+    let streamed=null,n=0,H=0,turn=0,tex=[],fb=[],ranges=[];
     // In Starweave each community occupies a contiguous ID interval. Keep
     // its outgoing bridges in order, even if both ends are off screen.
     function classify(base,targets,starts){
@@ -1444,7 +1442,7 @@ window.TenraGrid={prepare};
       return t;
     }
     function load(count,base,targets,starts){
-      n=count;H=Math.ceil(n/W);turn=0;
+      streamed=null;n=count;H=Math.ceil(n/W);turn=0;
       if(base.length!==W*H*4||targets.length!==W*H*2)throw Error('Unexpected graph buffer dimensions');
       for(const t of tex)gl.deleteTexture(t);
       for(const f of fb)gl.deleteFramebuffer(f);
@@ -1470,6 +1468,16 @@ window.TenraGrid={prepare};
       if(gl.getError()!==gl.NO_ERROR)throw Error('Graph upload failed');
     }
     function bind(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)}
+    // External layout mode supplies absolute coordinates, including after a camera change.
+    function setPositions(xy,base){
+      if(xy.length!==2*n||base.length!==W*H*4)throw RangeError('Position count mismatch');
+      if(!streamed)streamed=base.slice();
+      for(let i=0;i<n;i++){
+        streamed[4*i]=xy[2*i];streamed[4*i+1]=xy[2*i+1];
+      }
+      bind(0,tex[0]);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.FLOAT,streamed);
+    }
     function frame(cam,clock,pointer,wave,showEdges,scale){
       bind(0,tex[0]);bind(1,tex[turn+2]);bind(2,tex[1]);
       if(clock[1]>0){
@@ -1493,7 +1501,7 @@ window.TenraGrid={prepare};
                                                 Math.max(Math.abs(pointer[1]-r.y0),Math.abs(pointer[1]-r.y1)))+.001);
         }
         const dx=rx+r.drift,dy=ry+r.drift;
-        r.visible=r.x0<=cam[0]+dx&&r.x1>=cam[0]-dx&&r.y0<=cam[1]+dy&&r.y1>=cam[1]-dy;
+        r.visible=!!streamed||r.x0<=cam[0]+dx&&r.x1>=cam[0]-dx&&r.y0<=cam[1]+dy&&r.y1>=cam[1]-dy;
         if(!r.visible)clipped=true;
       }
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
@@ -1564,6 +1572,6 @@ window.TenraGrid={prepare};
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       return out;
     }
-    return {load,frame,pick,positions,check:()=>!gl.isContextLost()&&gl.getError()===gl.NO_ERROR};
+    return {load,setPositions,frame,pick,positions,check:()=>!gl.isContextLost()&&gl.getError()===gl.NO_ERROR};
   };
 })();

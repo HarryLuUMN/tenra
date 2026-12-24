@@ -40,13 +40,13 @@ button:disabled,select:disabled{opacity:.42;cursor:wait}
 </style>
 <canvas id="map" aria-label="Interactive star network"></canvas><div id="glow"></div><div id="sky"></div><div id="tags"></div>
 <header><div><h1>天羅 Tenra <span>STARWEAVE</span></h1><small>01 &nbsp; / &nbsp; Synthetic galaxy &nbsp; · &nbsp; WebGL 2</small></div>
-<div class="row"><span class="mono" id="rate">Live</span>
+<div class="row"><span class="mono" id="rate">Paused</span>
 <select id="size" aria-label="Node count"></select><button id="bench">Find limit</button></div></header>
 <div id="rail" class="panel"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="home" aria-label="Fit graph">⌂</button></div>
 <div id="notice" role="status"></div>
 <div id="hint">Drag a star · Shift-drag to pan &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Select a constellation to fly in</div>
 <footer><div class="stats"><div><small>Nodes</small><strong id="nodes">—</strong></div><div><small>Links</small><strong id="edges">—</strong></div><div><small>Scale</small><strong id="scale">1.0×</strong></div></div>
-<nav class="panel"><button id="play">Ⅱ &nbsp;Pause</button><button id="lines">Hide links</button><button id="tour">Orbit</button><button id="reset">Reset</button><button id="pulse">✦ &nbsp;Pulse</button></nav></footer>
+<nav class="panel"><button id="play">▶ &nbsp;Play</button><button id="lines">Hide links</button><button id="tour">Orbit</button><button id="reset">Reset</button><button id="pulse">✦ &nbsp;Pulse</button></nav></footer>
 <script>/*! Tenra | MIT | Copyright (c) 2026 Yilin Lu */
 (() => {
   const force64 = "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";
@@ -1211,12 +1211,12 @@ async function prepare(device,n,csr,G,wide,seed,theta,allocated,audit=true){
   const pipes=await Promise.all(jobs.map(async([entryPoint,size])=>[await device.createComputePipelineAsync({
     layout:pipelineLayout,compute:{module,entryPoint}}),Math.ceil(size/128)]));
   const uniform=new Float32Array(4);
-  function batch(count,temperature){
+  function batch(count,temperature,source=0){
     uniform[0]=temperature;
     q.writeBuffer(temp,0,uniform);
     const enc=device.createCommandEncoder(),pass=enc.beginComputePass();
     for(let i=0;i<count;i++){
-      pass.setBindGroup(0,groups[i%2]);
+      pass.setBindGroup(0,groups[(source+i)%2]);
       for(let j=0;j<pipes.length;j++){pass.setPipeline(pipes[j][0]);pass.dispatchWorkgroups(pipes[j][1]);}
     }
     pass.end();q.submit([enc.finish()]);
@@ -1310,7 +1310,7 @@ window.TenraGrid={prepare};
       device.destroy();
     }
   }
-  window.Tenra={render,layoutGPU,force:window.LargeGraphsForce.create};
+  window.Tenra={render,layoutGPU,adjacency,force:window.LargeGraphsForce.create};
 })();
 
 (function(){
@@ -1360,9 +1360,9 @@ window.TenraGrid={prepare};
         vec2 ref=node(j).xy-p;
         vec2 diff=readState(j).xy-d;
         vec2 r=ref+diff;
-        float inv=inversesqrt(dot(r,r)+.000004);
-        float ratio=sqrt(dot(ref,ref)+.000004)*inv;
-        vec2 force=.012*diff+.014*r*clamp(1.-ratio,-2.,1.);
+        // A fixed natural length lets unequal edges relax without an external drive.
+        float strain=1.-(12./355.)*inversesqrt(dot(r,r)+.000004);
+        vec2 force=.014*r*clamp(strain,-2.,1.);
         return force*min(1.,.006/max(.00001,length(force)));
       }
       void main(){
@@ -1379,9 +1379,7 @@ window.TenraGrid={prepare};
         float l=length(a);
         float front=(l-wave.z)*10.;
         f+=a/max(l,.01)*(.009*wave.w*exp(-front*front));
-        float phase=clock.x*.9+base.z*2.4+dot(p,vec2(4.,3.));
-        vec2 wind=vec2(sin(phase),cos(phase*1.3))*.0011;
-        f+=wind-d*.024;
+        f-=d*.024;
         if(i==int(clock.z)){d=pointer.xy-p;v=vec2(0);}
         else{
           v=(v+f*clock.y)*exp(-.30*clock.y);
@@ -1462,7 +1460,7 @@ window.TenraGrid={prepare};
       gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     }
     const element=gl.createBuffer();
-    let n=0,H=0,turn=0,tex=[],fb=[],ranges=[];
+    let streamed=null,n=0,H=0,turn=0,tex=[],fb=[],ranges=[];
     // In Starweave each community occupies a contiguous ID interval. Keep
     // its outgoing bridges in order, even if both ends are off screen.
     function classify(base,targets,starts){
@@ -1493,7 +1491,7 @@ window.TenraGrid={prepare};
       return t;
     }
     function load(count,base,targets,starts){
-      n=count;H=Math.ceil(n/W);turn=0;
+      streamed=null;n=count;H=Math.ceil(n/W);turn=0;
       if(base.length!==W*H*4||targets.length!==W*H*2)throw Error('Unexpected graph buffer dimensions');
       for(const t of tex)gl.deleteTexture(t);
       for(const f of fb)gl.deleteFramebuffer(f);
@@ -1519,6 +1517,16 @@ window.TenraGrid={prepare};
       if(gl.getError()!==gl.NO_ERROR)throw Error('Graph upload failed');
     }
     function bind(unit,t){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t)}
+    // External layout mode supplies absolute coordinates, including after a camera change.
+    function setPositions(xy,base){
+      if(xy.length!==2*n||base.length!==W*H*4)throw RangeError('Position count mismatch');
+      if(!streamed)streamed=base.slice();
+      for(let i=0;i<n;i++){
+        streamed[4*i]=xy[2*i];streamed[4*i+1]=xy[2*i+1];
+      }
+      bind(0,tex[0]);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W,H,gl.RGBA,gl.FLOAT,streamed);
+    }
     function frame(cam,clock,pointer,wave,showEdges,scale){
       bind(0,tex[0]);bind(1,tex[turn+2]);bind(2,tex[1]);
       if(clock[1]>0){
@@ -1542,7 +1550,7 @@ window.TenraGrid={prepare};
                                                 Math.max(Math.abs(pointer[1]-r.y0),Math.abs(pointer[1]-r.y1)))+.001);
         }
         const dx=rx+r.drift,dy=ry+r.drift;
-        r.visible=r.x0<=cam[0]+dx&&r.x1>=cam[0]-dx&&r.y0<=cam[1]+dy&&r.y1>=cam[1]-dy;
+        r.visible=!!streamed||r.x0<=cam[0]+dx&&r.x1>=cam[0]-dx&&r.y0<=cam[1]+dy&&r.y1>=cam[1]-dy;
         if(!r.visible)clipped=true;
       }
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
@@ -1613,7 +1621,7 @@ window.TenraGrid={prepare};
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       return out;
     }
-    return {load,frame,pick,positions,check:()=>!gl.isContextLost()&&gl.getError()===gl.NO_ERROR};
+    return {load,setPositions,frame,pick,positions,check:()=>!gl.isContextLost()&&gl.getError()===gl.NO_ERROR};
   };
 })();
 </script>
@@ -1630,7 +1638,7 @@ const clusters=[
   ['SAKURA',1.27,-.04,.19,'#ff81bc',1.25,.19]
 ];
 const palette=clusters.map(c=>c[4].slice(1).match(/../g).map(x=>parseInt(x,16)/255));
-let gpu,n,lastView,active=true,lines=true,tour=false,bench=false,focus=-1;
+let gpu,n,lastView,active=false,lines=true,tour=false,bench=false,focus=-1;
 let x=0,y=0,z=1,tx=0,ty=0,tz=1,unit=1,time=0,prev=0,frames=[],burst=[0,0,10,0],pointer=[0,0,.16,0],picked=-1,drag;
 const sizes=[50000,100000,250000,400000,450000,500000,600000,750000,875000,1000000,1250000,1500000,1750000,2000000,2500000,3000000,4000000];
 const fmt=x=>x.toLocaleString('en-US');
@@ -1705,6 +1713,11 @@ const tags=clusters.map((c,i)=>{
 function fly(i){focus=i;tx=clusters[i][1];ty=clusters[i][2];tz=.72/clusters[i][3]*1.5}
 function home(){stopTour();focus=-1;tx=ty=0;tz=1}
 function stopTour(){tour=false;$('tour').textContent='Orbit'}
+function resetView(){
+  home();play(false);burst=[0,0,10,0];pointer[3]=0;
+  x=y=time=0;z=1;lastView=null;
+  $('rate').textContent='Paused';
+}
 function pulse(){burst=[x,y,0,1];play(true)}
 function play(on){active=on;$('play').textContent=active?'Ⅱ  Pause':'▶  Play'}
 function draw(dt){
@@ -1755,11 +1768,11 @@ function zoom(mult,u=x,v=y){
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!bench)zoom(Math.exp(-e.deltaY*.0017),...world(e))},{passive:false});
 $('plus').onclick=()=>zoom(1.55);$('minus').onclick=()=>zoom(1/1.55);$('home').onclick=home;
-$('reset').onclick=()=>{home();pulse()};$('play').onclick=()=>play(!active);
+$('reset').onclick=()=>{build(n);resetView()};$('play').onclick=()=>play(!active);
 $('lines').onclick=()=>{lines=!lines;$('lines').textContent=lines?'Hide links':'Show links'};
 $('pulse').onclick=pulse;
 $('tour').onclick=()=>{if(tour)home();else{tour=true;play(true);$('tour').textContent='End orbit'}};
-$('size').onchange=()=>{build(+$('size').value);home();pulse()};
+$('size').onchange=()=>{build(+$('size').value);resetView()};
 window.onresize=resize;
 const nextFrame=()=>new Promise(requestAnimationFrame);
 const notice=$('notice');
@@ -1813,14 +1826,14 @@ async function calibrate(minimum=0){
   }catch(e){notice.textContent=e.message+'\n'+report.join('\n')}
   finally{
     controls.forEach(b=>b.disabled=false);
-    document.title="Tenra · Starweave";bench=false;home();build(best||sizes[0]);pulse();
+    document.title="Tenra · Starweave";bench=false;build(best||sizes[0]);resetView();
     const close=document.createElement('button');close.textContent='Explore';close.onclick=()=>notice.replaceChildren();
     notice.append(document.createElement('br'),close);
   }
 }
 $('bench').onclick=()=>calibrate();
 try{
-  resize();gpu=Tenra.atlas(canvas,palette);build(1750000);pulse();
+  resize();gpu=Tenra.atlas(canvas,palette);build(1750000);resetView();
   requestAnimationFrame(loop);
   if(location.hash.startsWith('#bench'))calibrate(Number(location.hash.split('=')[1])||0);
 }catch(e){notice.textContent=e.message}

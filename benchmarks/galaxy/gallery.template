@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starweave · 图渲染对照室</title>
+<style>
+*{box-sizing:border-box}body{background:#080d19;color:#f2f5ff;font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;margin:0}main{max-width:1650px;margin:auto;padding:26px 4%}header,.row,nav{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}h1{font:30px Georgia;margin:0}h1 b{font:14px sans-serif;color:#b1c2dc;padding-left:14px}small,.sub{color:#a6b6cf}header{padding-bottom:22px;border-bottom:1px solid #293144}strong{font-weight:500}.pill,label,button,select,a{font:inherit;color:inherit}button,select,a{border-radius:7px;border:1px solid #303c54;background:#111b2e;padding:7px 13px;cursor:pointer;text-decoration:none}button:hover,select:hover,a:hover{background:#1c2b47}button.on{background:#a5f1dd;color:#092621;border-color:transparent}nav{justify-content:flex-start;margin:20px 0}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,334px),1fr));gap:16px}.card{padding:0;overflow:hidden;text-align:left;display:flex;flex-direction:column;background:#101728;border-radius:12px}.card img{width:100%;display:block;aspect-ratio:1.5;object-fit:contain;background:#030610}.card .row{width:100%;padding:12px 15px 4px;font-size:16px}.card small{padding:0 15px 14px;line-height:1.6}.tag{font:12px ui-monospace,monospace;color:#81e1c8}.alt{color:#ffcb86}p{color:#aab9d0;margin:14px 0}dialog{background:#0d1525;color:white;border:1px solid #394961;border-radius:14px;width:min(96vw,1280px);padding:14px}dialog::backdrop{background:#020611eb}#stage{width:min(100%,100vh);margin:12px auto;position:relative;aspect-ratio:1.5;overflow:hidden;cursor:ew-resize;touch-action:none;background:#030610}#stage img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}#bar{position:absolute;top:0;bottom:0;width:2px;background:white}#bar:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);border:1px solid white;background:#09142c;border-radius:50%;padding:6px 9px}#slider{width:100%;accent-color:#80e1cb}#detail{color:#b6c5d8;font-size:13px}summary{cursor:pointer}details{margin:24px 0;border-top:1px solid #25344b;padding:15px 0}select{max-width:44%}#status{font:13px monospace;color:#97b3cd}#stage.zoom img{transform:scale(2.4);transform-origin:center}#stage.zoom{cursor:default}#mask{position:absolute;inset:0;overflow:hidden}
+</style><main>
+<header><h1>✦ Starweave <b>渲染对照室</b></h1><span id="status"></span></header>
+<p>同一份星图，七个社区。▶ 默认端到端对比。Tenra 优先用 WebGPU Grid32，无法初始化时回退到 WASM。点「力模拟」播放，切到「统一布局」可对照同一步。选「统一 1 万」可逐个切换 13 个渲染器。◫ 仅为原图，模拟时会明确切换到另一渲染器。拖动平移，滚轮缩放，左右键切换库并保留视角。绿色标记代表全量输入，橙色标记代表降档或调整过的数据。</p>
+<nav><button class="on">力模拟</button><button>全部</button><button>仅全量</button><button>降档与变体</button><button id="compare">原图对照 ↔</button></nav>
+<div id="cards"></div><details><summary>数据与测试方法</summary><p>Starweave 原始生成器，随机种子 8723，每个节点有两条出边。全量图包含 1,750,000 个节点和 3,500,000 条边。截图尺寸为 1200 × 800。小图按相同种子重新生成，节点位置与大图不同。部分库采用自己的自动适配、默认背景或统一着色。Tenra 使用原生 HDR，其余保留各自的渲染方式。</p>
+<p>端到端模式下，Tenra 使用 Grid32 逐帧布局，Cosmos.gl、vis-network、LargeGraphs、lightgraph、networkD3 和小图 D3 用各自的力模拟。其他实现与全量 D3 外接 WASM。不同算法的单步工作和收敛速度不同。「统一布局」使用同一 LargeGraphs WASM 求解器，每步计算连边弹簧、节点斥力与居中，目标边长 12，斥力系数 4000 / 节点数。暂停后继续不会重新加热。按「单步」可在相同步数下比较。NetV 绘图合并 21 条反向重复边，布局仍用完整边集。单步显示求解耗时及包含求解的整步提交时间。各库的异步绘制完成时机不同，这些数字不等同于 GPU 渲染耗时。</p><p>图卡来自真实渲染截图。支持离线运行的库可点击「交互查看右图」，重新生成数据并调用原库。lightgraph 和 networkD3 的缩放按钮使用视图变换。浏览器首图计时从数据装入内存后开始，包含图对象构造、绘图和像素读回。组件从加载已导出的 HTML 开始。平移和缩放显示含读回的短测吞吐，JS 堆快照可能包含浏览器尚未回收的对象。机器为 Apple M4 Pro，Edge 浏览器。单次试跑受编译和系统负载影响，不用于性能排名。</p>
+<p>Moonforce 和 ForceAtlas2 在原实验中只承担坐标计算。JSON、Packed 与 Previous 是 LargeGraphs 的数据或版本对照。图库按绘图实现组织。</p><p>GLMakie 初始化时未能连接 macOS 图形服务，未取得图像。首图包含读回，JS 堆仅为单次快照。未测各库的拖拽延迟或精确容量上限。</p></details></main>
+<dialog id="dialog"><div class="row"><select id="left"></select><span>↔</span><select id="right"></select><button id="close">关闭 ×</button></div>
+<div id="stage"><img id="a"><div id="mask"><img id="b"></div><div id="bar"></div></div>
+<input id="slider" type="range" min="0" max="100" value="50" aria-label="分隔线">
+<div class="row"><button id="prev">← 上一张</button><button id="zoom">中心放大</button><a id="save" download>保存右图</a><button id="liveBtn">交互查看右图</button><button id="next">下一张 →</button></div><div id="detail"></div></dialog>
+<script>
+const rows=__ROWS__, $=s=>document.getElementById(s);
+$('status').textContent=rows.filter(r=>r.full).length+' 张全量图   /   '+rows.length+' 张实图';
+__INTERACTIVE__
+const label=r=>r.name+' · '+r.size;
+for(const [i,r] of rows.entries()){
+ for(let id of ['left','right'])$(id).add(new Option(label(r),i));
+ const b=document.createElement('button');b.className='card';b.dataset.full=+r.full;b.dataset.dynamic=String(liveMethods.includes(r.lib));if(!liveMethods.includes(r.lib))b.style.display='none';
+ b.innerHTML='<img loading="lazy" alt="'+r.name+'"><div class="row"><strong>'+r.name+'</strong><span class="tag '+(r.full?'':'alt')+'">'+r.size+'</span></div><small>'+r.note+'</small>';
+ if(liveMethods.includes(r.lib)){
+ const small=b.querySelector('small');
+ small.textContent=(r.lib==='Tenra'?'Grid32 / WASM':hasAlternative(r)?'自带布局':'外接 WASM')+' · '+r.note;
+ }
+ b.firstChild.src=r.src;b.querySelector('strong').textContent=(liveMethods.includes(r.lib)?'▶ ':'◫ ')+r.name;b.onclick=()=>launch(r);$('cards').append(b);
+}
+document.querySelectorAll('nav button:not(#compare)').forEach((b,i)=>b.onclick=()=>{
+ document.querySelector('nav .on').classList.remove('on');b.classList.add('on');
+ for(const el of $('cards').children)el.style.display=i===0?el.dataset.dynamic==='true'?'':'none':i===1||+el.dataset.full===3-i?'':'none'
+});
+function split(v){$('slider').value=v;$('mask').style.clipPath='inset(0 0 0 '+v+'%)';$('bar').style.left=v+'%'}
+function render(){
+ const a=rows[+$('left').value],b=rows[+$('right').value];
+ $('liveBtn').onclick=()=>launch(b);
+ $('a').src=a.src;$('b').src=b.src;$('save').href=b.src;$('save').download=b.file;
+ $('detail').innerHTML=[a,b].map(r=>'<div>'+label(r)+'　'+r.note+'　'+r.metrics+'</div>').join('');
+}
+function openPair(i){$('left').value=rows[i].lib==='Tenra'?rows.findIndex(r=>r.lib!=='Tenra'&&r.n===rows[i].n):Math.max(0,rows.findIndex(r=>r.lib==='Tenra'&&r.n===rows[i].n));$('right').value=i;split(50);render();if(!$('dialog').open)$('dialog').showModal()}
+$('left').onchange=$('right').onchange=render;$('close').onclick=()=>$('dialog').close();$('compare').onclick=()=>openPair(1);
+function cycle(d){
+ const i=(+$('right').value+rows.length+d)%rows.length;
+ if(rows[+$('left').value].lib==='Tenra')return openPair(i);
+ $('right').value=i;render()
+}
+$('next').onclick=()=>cycle(1);$('prev').onclick=()=>cycle(-1);
+$('slider').oninput=e=>split(e.target.value);
+$('zoom').onclick=()=>{$('zoom').textContent=$('stage').classList.toggle('zoom')?'返回全图':'中心放大'};
+function drag(e){const r=$('stage').getBoundingClientRect();split(Math.max(0,Math.min(100,(e.clientX-r.left)*100/r.width)))}
+$('stage').onpointerdown=e=>{$('stage').setPointerCapture(e.pointerId);drag(e)};
+$('stage').onpointermove=e=>{if(e.buttons)drag(e)};
+</script></html>

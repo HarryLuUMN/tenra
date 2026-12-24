@@ -1,0 +1,12 @@
+{
+  "Sigma4": "全量页面报错 5。",
+  "VisNetwork": "全量页面报错 5。",
+  "Cytoscape": "全量页面报错 5。",
+  "G6": "全量及 10 万节点页面均报错 5。",
+  "Lightgraph": "全量画布读回为空白。",
+  "NetVsimple": "合并后全量页面报错 5。",
+  "networkD3": "全量页面超过 100 秒无响应，手动结束。",
+  "ipysigma": "全量页面在读回窗口内未取得可见图像。",
+  "PyVis": "全量页面无响应，Edge 报 RESULT_CODE_HUNG。",
+  "GLMakie": "macOS 图形服务初始化受阻，全量及 1 万节点均未取得图像。"
+}

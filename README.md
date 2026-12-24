@@ -23,18 +23,11 @@ Open [starweave.html](starweave.html) from the extracted archive or save the raw
 
 Choose **Pulse** to send a wave through seven spiral communities. Drag a star to pull on its neighbors, hold Shift while dragging to pan, or scroll to zoom. Select a constellation name to fly in. **Orbit** starts a camera tour.
 
-Each node has two outgoing links. A GPU pass integrates damped springs, a restoring force toward the spiral layout, a slow moving field and pointer forces. All nodes and links are submitted each frame with links enabled. An HDR pass keeps dense regions colored. This scene uses a designed starting layout, separate from the WebGPU layout benchmark below.
+Each node has two outgoing links. A GPU pass integrates damped springs, a restoring force toward the spiral layout, a slow moving field and pointer forces. Every active step updates all nodes and springs. Zooming past a community skips its offscreen stars and internal lines while keeping its links to other communities. An HDR pass keeps dense regions colored. This scene uses a designed starting layout, separate from the WebGPU layout benchmark below.
 
 **Find limit** sweeps preset sizes up to four million nodes with motion, links, pan and zoom enabled. It chooses the largest tested tier averaging at least 55 FPS with a 95th percentile frame interval of at most 22 ms. Each tier runs for 3.2 seconds including 0.6 seconds of warmup. Timing uses browser animation callbacks and excludes graph construction and the final GPU state check. Keep the window visible. Results vary with device, window size and refresh rate.
 
-The default is **1,750,000 nodes and 3,500,000 links**. A local Microsoft Edge run on macOS at a 1788 × 1101 drawing buffer yielded the following results. To repeat this short sweep, open `starweave.html#bench=1750000`. These are interaction timings for this scene only.
-
-| Nodes | Average FPS | p95 interval |
-| ---: | ---: | ---: |
-| 1,750,000 | 68.7 | 17.6 ms |
-| 2,000,000 | 58.6 | 25.0 ms |
-| 2,500,000 | 49.2 | 25.5 ms |
-| 3,000,000 | 41.5 | 33.4 ms |
+The default is **1,750,000 nodes and 3,500,000 links**. At 1788 × 1101 on an Apple M4 Pro in Edge 159, this tier averaged 65.8 and 68.7 FPS in two short sweeps. Its p95 frame interval was 25.0 and 17.6 ms respectively. The 1.5M tier passed both times. The 2M tier exceeded 22 ms in both runs. [Inspect all five tiers](benchmarks/compare/README.md#live-browser-sweep) or open `starweave.html#bench=1500000` to try it locally.
 
 ## Explore the demo
 
@@ -109,25 +102,21 @@ Omit `simulation` for fixed positions. Pass `simulation: true` for automatic mot
 
 ## Performance
 
-On **94,893 nodes**, Grid32 took **0.4109 ms per layout step** and Grid256 had the lowest sampled force error. Choose a cutoff based on the speed and precision your graph needs.
+On an Apple M4 Pro, a **300-step WebGPU layout** of 94,893 nodes and 3,260,967 undirected edges took **127.65 ms** with Grid32, down from 205.50 ms. This measures the public call through returned coordinates, including graph preparation and GPU setup.
 
-| Layout | Median step | Median final force error |
-| --- | ---: | ---: |
-| **Grid32** | **0.4109 ms** | 1.769% |
-| Grid256 | 0.5442 ms | **0.393%** |
-| Barnes–Hut, θ = 2 | 0.4930 ms | 8.278% |
-| Barnes–Hut, θ = 1 | 0.9269 ms | 1.117% |
+| Operation | [Previous version](https://github.com/HarryLuUMN/tenra/commit/0428fa36b93eb71dc82c9dfbbec7fef3b07c37ce) | Current | Speedup |
+| --- | ---: | ---: | ---: |
+| Grid32, 300 steps | 205.50 ms | 127.65 ms | **1.61×** |
+| Grid256, 300 steps | 273.25 ms | 186.05 ms | **1.47×** |
+| Live force step, 50k nodes and 100k edges | 23.03 ms | 11.62 ms | **1.98×** |
+| Software redraw at 8×, 10k nodes and 30k edges | 13.40 ms | 7.67 ms | **1.75×** |
+| Starweave generation, 1.75M nodes, before upload | 285.16 ms | 20.34 ms | **14.02×** |
+| Starweave pick, 1.75M nodes | 11.35 ms | 2.00 ms | **5.68×** |
+| Starweave frame with links at 1×, batched | 19.45 ms | 17.23 ms | **1.13×** |
 
-[Reproduce the experiment](benchmarks/gpu-grid/README.md) · [Inspect all 32 trials](benchmarks/gpu-grid/validation.json)
+Results are local medians from Edge 159 and Node 22. An independent 1,000-step audit with per-node work counters measured 0.3119 ms/step for Grid32 and 0.4322 ms/step for Grid256. Median final sampled repulsion error went from 1.998% to 1.940% for Grid32 and from 0.406% to 0.426% for Grid256. Drawing, layout and graph generation have separate timings.
 
-<details>
-<summary>Hardware, dataset and measurement boundaries</summary>
-
-On the Apple M4 Pro, the original layout experiment used **94,893 nodes** and **6,616,827 matrix entries** from pkustk13. The symmetric matrix represents 3,260,967 unique non-loop undirected edges. Each median covers eight starts of 1,000 iterations in Edge 158.
-
-These figures measure GPU layout throughput on one graph. They exclude drawing and readback. The error compares sampled force vectors to a direct sum. The Barnes–Hut controls share the same GPU infrastructure.
-
-</details>
+[Paired results, raw samples and reproduction commands](benchmarks/compare/README.md) · [Original Grid and Barnes–Hut study in Edge 158](benchmarks/gpu-grid/README.md)
 
 ## How the engine works
 
@@ -143,6 +132,7 @@ Use Node.js 22 and Python 3. Run these commands from the repository root.
 npm install
 npm run build
 npm test
+python3 benchmarks/compare/analyze.py
 cd benchmarks/gpu-grid
 python3 analyze.py
 ```

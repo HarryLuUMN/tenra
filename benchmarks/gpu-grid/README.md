@@ -2,6 +2,8 @@
 
 Standalone research code for LargeGraphs.jl, kept separate from the released viewer and the frozen pilot. The benchmark tests a Fruchterman–Reingold step on Chen/pkustk13 with an Apple M4 Pro (20 GPU cores, 24 GB unified memory) in Edge 158. The browser reports Apple Metal 3 hardware.
 
+The recorded trials below are frozen. To rerun their original implementation, check out [0428fa3](https://github.com/HarryLuUMN/tenra/commit/0428fa36b93eb71dc82c9dfbbec7fef3b07c37ce). Opening `index.html` in the latest checkout uses its current grid kernels. See the [paired comparison](../compare/README.md) for the updated engine.
+
 ## Replicate
 
 Download [pkustk13.zip](https://nrvis.com/download/data/misc/pkustk13.zip) from the [Network Repository](https://networkrepository.com/pkustk13.php) and credit the repository and P. Chen when using this input. ZIP SHA-256 `295e5d0ee5fdcf967e8e4ce7c7487024c3b217d66cb823964660b5e7803e05a5`. No graph data is distributed here.

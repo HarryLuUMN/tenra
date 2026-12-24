@@ -61,7 +61,7 @@ const clusters=[
   ['SAKURA',1.27,-.04,.19,'#ff81bc',1.25,.19]
 ];
 const palette=clusters.map(c=>c[4].slice(1).match(/../g).map(x=>parseInt(x,16)/255));
-let gpu,n,base,starts,active=true,lines=true,tour=false,bench=false,focus=-1;
+let gpu,n,lastView,active=true,lines=true,tour=false,bench=false,focus=-1;
 let x=0,y=0,z=1,tx=0,ty=0,tz=1,unit=1,time=0,prev=0,frames=[],burst=[0,0,10,0],pointer=[0,0,.16,0],picked=-1,drag;
 const sizes=[50000,100000,250000,400000,450000,500000,600000,750000,875000,1000000,1250000,1500000,1750000,2000000,2500000,3000000,4000000];
 const fmt=x=>x.toLocaleString('en-US');
@@ -69,47 +69,61 @@ for(const size of sizes)$('size').add(new Option(size>=1e6?size/1e6+'M nodes':si
 function build(count){
   n=count;
   const padded=Math.ceil(n/2048)*2048;
-  base=new Float32Array(padded*4);
+  const coordinates=new Float32Array(padded*4);
   const targets=new Uint32Array(padded*2);
   let seed=8723;
-  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // jump(a,b) evaluates a later LCG state from the same seed. Each pair
+  // below is one more composition of f(x) = 1664525*x + 1013904223 mod 2^32.
+  // Independent multiplies let the CPU overlap the twelve draws per star.
+  const jump=(a,b)=>(Math.imul(seed,a)+b)>>>0;
+  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)|0)>>>0)/4294967296;
   const gauss=()=>rnd()+rnd()+rnd()+rnd()-2;
-  starts=[0,.35,.5,.62,.78,.88,.94,1].map(t=>Math.round(t*n));
+  const starts=[0,.35,.5,.62,.78,.88,.94,1].map(t=>Math.round(t*n));
   for(let a=0;a<7;a++){
-    const [,cx,cy,R]=clusters[a],lo=starts[a],hi=starts[a+1];
-    let u,v,sigma,block;
-    for(let i=lo;i<hi;i++){
-      const j=i-lo;
-      if(j%96===0){
-        block=i;
-        const r=Math.pow(rnd(),.78),arm=Math.floor(rnd()*(a?4:5));
-        const theta=arm*6.283185/(a?4:5)+r*4.3+a*1.53+gauss()*.27;
-        u=R*r*Math.cos(theta);v=R*r*Math.sin(theta);
-        sigma=R*(.021+.064*rnd()**2);
+    const cx=clusters[a][1],cy=clusters[a][2],R=clusters[a][3],lo=starts[a],hi=starts[a+1];
+    for(let block=lo;block<hi;block+=96){
+      const end=Math.min(hi,block+96);
+      const r=Math.pow(rnd(),.78),arm=Math.floor(rnd()*(a?4:5));
+      const theta=arm*6.283185/(a?4:5)+r*4.3+a*1.53+gauss()*.27;
+      const u=R*r*Math.cos(theta),v=R*r*Math.sin(theta);
+      const sigma=R*(.021+.064*rnd()**2);
+      for(let i=block;i<end;i++){
+        const j=i-lo;
+        const cloud=jump(1664525,1013904223)<.075*4294967296?R*.19:sigma;
+        // Sums of four unsigned states fit exactly in a JS number.
+        const gx=jump(389569705,1196435762)+jump(2940799637,3519870697)
+                +jump(158984081,2868466484)+jump(2862450781,1649599747);
+        const gy=jump(3211393721,2670642822)+jump(1851289957,1476291629)
+                +jump(3934847009,2748932008)+jump(2184914861,2180890343);
+        const dx=u+(gx/4294967296-2)*cloud,dy=v+(gy/4294967296-2)*cloud;
+        coordinates[4*i]=cx+dx+.16*dy;
+        coordinates[4*i+1]=cy+dy*.88;
+        coordinates[4*i+2]=a;
+        const t=jump(246739401,2498801434)/4294967296,t2=t*t;
+        coordinates[4*i+3]=i===block?.9:t2*t2*t2*.62;
+        const start=block-lo>=2&&i-block<2?block-2:block;
+        const span=(i-start)/4294967296;
+        const first=jump(1948736821,3421909937),second=jump(2941245873,3167820124);
+        let b=start+(first*span|0),c=start+(second*span|0);
+        // The first node in each block has fixed brightness, so consumes
+        // only eleven states. Its two links are assigned separately.
+        seed=(i===block?first:second)|0;
+        if(j<2){b=lo+(j+1)%3;c=lo+(j+2)%3}
+        else if(i===block){
+          b=lo+Math.floor(rnd()*j);
+          c=(a&&rnd()<.08)?Math.floor(rnd()*lo):lo+Math.floor(rnd()*j);
+        }
+        if(b===c)c=lo+(c-lo+1)%j;
+        targets[2*i]=b;targets[2*i+1]=c;
       }
-      const cloud=rnd()<.075?R*.19:sigma;
-      const dx=u+gauss()*cloud,dy=v+gauss()*cloud;
-      base[4*i]=cx+dx+.16*dy;
-      base[4*i+1]=cy+dy*.88;
-      base[4*i+2]=a;
-      base[4*i+3]=j%96===0?.9:rnd()**6*.62;
-      const start=block-lo>=2&&i-block<2?block-2:block;
-      const len=i-start;
-      let b=start+Math.floor(rnd()*len),c=start+Math.floor(rnd()*len);
-      if(j<2){b=lo+(j+1)%3;c=lo+(j+2)%3}
-      else if(j%96===0){
-        b=lo+Math.floor(rnd()*j);
-        c=(a&&rnd()<.08)?Math.floor(rnd()*lo):lo+Math.floor(rnd()*j);
-      }
-      if(b===c)c=lo+(c-lo+1)%j;
-      targets[2*i]=b;targets[2*i+1]=c;
     }
   }
-  gpu.load(n,base,targets);
+  lastView=null;gpu.load(n,coordinates,targets,starts);
   $('nodes').textContent=fmt(n);$('edges').textContent=fmt(2*n);$('size').value=n;
   picked=-1;drag=null;frames=[];prev=0;
 }
 function resize(){
+  lastView=null;
   const dpr=Math.min(devicePixelRatio,1.5,Math.sqrt(2250000/(innerWidth*innerHeight)));
   canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);
   unit=Math.min(innerWidth/3.38,innerHeight/1.98);
@@ -129,8 +143,19 @@ function draw(dt){
   if(tour){tx=.88*Math.sin(time*.42);ty=.31*Math.sin(time*.84);tz=2.1+.7*Math.cos(time*.33)}
   const k=1-Math.exp(-dt*8);
   x+=(tx-x)*k;y+=(ty-y)*k;z+=(tz-z)*k;
+  // Interpolation towards zero otherwise keeps changing tiny fractions
+  // of a pixel for many seconds after a pan, including while paused.
+  if(!active){
+    if(Math.abs(x-tx)*unit*z<.001)x=tx;
+    if(Math.abs(y-ty)*unit*z<.001)y=ty;
+    if(Math.abs(z-tz)*unit<.001)z=tz;
+  }
+  const moved=!lastView||lastView.x!==x||lastView.y!==y||lastView.z!==z;
+  if(!active&&!moved&&lastView.lines===lines)return false;
   const s=unit*z;
   gpu.frame([x,y,2*s/innerWidth,2*s/innerHeight],[time,active?Math.min(1.4,dt*60):0,picked],pointer,burst,lines,z);
+  if(!moved){lastView.lines=lines;return true}
+  lastView={x,y,z,lines};
   for(let i=0;i<tags.length;i++){
     const c=clusters[i],tag=tags[i];
     const px=innerWidth/2+(c[5]-x)*s,py=innerHeight/2-(c[6]-y)*s;
@@ -138,19 +163,14 @@ function draw(dt){
     tag.style.left=px+'px';tag.style.top=py+'px';
   }
   $('scale').textContent=z.toFixed(1)+'×';
+  return true;
 }
 function world(e){return [x+(e.clientX-innerWidth/2)/(unit*z),y-(e.clientY-innerHeight/2)/(unit*z)]}
 canvas.onpointerdown=e=>{
   if(bench)return;
   stopTour();canvas.setPointerCapture(e.pointerId);
   const [u,v]=world(e);
-  let best=(7/(unit*z))**2;
-  const offsets=e.shiftKey?null:gpu.positions();
-  for(let j=0;offsets&&j<n;j++){
-    const dx=base[4*j]+offsets[4*j]-u,dy=base[4*j+1]+offsets[4*j+1]-v;
-    const d=dx*dx+dy*dy;
-    if(d<best){best=d;picked=j}
-  }
+  picked=e.shiftKey?-1:gpu.pick(u,v,7/(unit*z));
   pointer=[u,v,.22/z,0];drag=[e.clientX,e.clientY,x,y];if(picked>=0)play(true);
 };
 canvas.onpointermove=e=>{
@@ -176,9 +196,12 @@ const nextFrame=()=>new Promise(requestAnimationFrame);
 const notice=$('notice');
 function loop(now){
   if(!bench){
-    draw(prev?Math.min(.05,(now-prev)/1000):1/60);
-    prev=now;frames.push(now);
-    if(now-frames[0]>=800){
+    const painted=draw(prev?Math.min(.05,(now-prev)/1000):1/60);
+    prev=now;
+    if(!painted){
+      if(frames.length){frames=[];$('rate').textContent='Paused'}
+    }else frames.push(now);
+    if(frames.length&&now-frames[0]>=800){
       $('rate').textContent=Math.round((frames.length-1)*1000/(now-frames[0]))+' FPS';
       frames=[now];
     }

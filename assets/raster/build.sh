@@ -3,7 +3,12 @@ set -eu
 cd "$(dirname "$0")"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
-"${CC:-clang}" --target=wasm32 -O3 -mbulk-memory -fwrapv -nostdlib -ffreestanding \
+if [ "${CC:-clang}" = zig ]; then
+    set -- zig cc --target=wasm32-freestanding
+else
+    set -- "${CC:-clang}" --target=wasm32
+fi
+"$@" -O3 -mbulk-memory -fwrapv -nostdlib -ffreestanding \
   -Wl,--no-entry,--export=atlas,--export=paint,--export=__heap_base,--strip-all \
   -o "$tmp" kernel.c
 python3 - "$tmp" <<'PY'

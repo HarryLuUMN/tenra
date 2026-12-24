@@ -30,16 +30,24 @@
     if(!Number.isSafeInteger(n)||n<1||n>8388480)throw new RangeError('Invalid vertex count');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw new TypeError('Expected Uint32Array endpoint pairs');
     const csr=new Uint32Array(n+1+edges.length);
-    for(const i of edges){
+    for(let j=0;j<edges.length;j++){
+      const i=edges[j];
       if(i>=n)throw new RangeError('Invalid endpoint');
       csr[i+1]++;
     }
-    for(let i=1;i<=n;i++)csr[i]+=csr[i-1];
-    const cursor=csr.slice(0,n);
+    // Use the shifted row offsets as insertion cursors. After the last edge
+    // of each vertex, they are exactly the row ends required by CSR.
+    let offset=0;
+    for(let i=1;i<=n;i++){
+      const count=csr[i];
+      csr[i]=offset;
+      offset+=count;
+    }
+    const neighbors=csr.subarray(n+1);
     for(let i=0;i<edges.length;i+=2){
       const a=edges[i],b=edges[i+1];
-      csr[n+1+cursor[a]++]=b;
-      csr[n+1+cursor[b]++]=a;
+      neighbors[csr[a+1]++]=b;
+      neighbors[csr[b+1]++]=a;
     }
     return csr;
   }
@@ -52,7 +60,7 @@
     if(!adapter)throw new Error('WebGPU unavailable');
     const device=await adapter.requestDevice(),allocated=[];
     try{
-      if(Math.max(csr.byteLength,n*16)>device.limits.maxStorageBufferBindingSize)
+      if(Math.max(csr.byteLength,n*8)>device.limits.maxStorageBufferBindingSize)
         throw new RangeError('Graph exceeds the WebGPU device buffer limit');
       device.pushErrorScope('validation');
       const {batch,xy,init,read}=await window.TenraGrid.prepare(device,n,csr,256,cutoff,seed,0,allocated,false);
@@ -66,7 +74,7 @@
       await read.mapAsync(GPUMapMode.READ);
       const positions=new Float32Array(read.getMappedRange()).slice();
       read.unmap();
-      if(!positions.every(Number.isFinite))throw new Error('Nonfinite positions');
+      for(let i=0;i<positions.length;i++)if(!Number.isFinite(positions[i]))throw new Error('Nonfinite positions');
       return positions;
     }finally{
       allocated.forEach(buffer=>buffer.destroy());

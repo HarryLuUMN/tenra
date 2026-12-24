@@ -1,3 +1,6 @@
+#ifdef __wasm_simd128__
+#include <wasm_simd128.h>
+#endif
 // Screen-space springs, velocities and repulsion. Each level covers the cells
 // outside the finer level's 3x3 neighborhood, so no source is counted twice.
 typedef struct { float x, y; } point;
@@ -67,33 +70,125 @@ static void charge(point *p, point *v, int n, cell *grid, int *next, int w, floa
         c->x/=c->mass;
         c->y/=c->mass;
     }
-    for(int i=0;i<n;i++){
-        float x=p[i].x,y=p[i].y;
-        point f={0,0};
-        int cx=ix(x,x0,scale,w), cy=ix(y,y0,scale,w);
-        for(int a=imax(0,cy-1);a<=imin(w-1,cy+1);a++)
-            for(int b=imax(0,cx-1);b<=imin(w-1,cx+1);b++){
-                const cell *c=grid+a*w+b;
-                if(c->mass>128){
-                    int self=(cx==b && cy==a);
-                    repel(&f,x-c->x,y-c->y,c->mass-self,i);
-                } else for(int j=c->head-1;j>=0;j=next[j]-1){
-                    if(i!=j)repel(&f,x-p[j].x,y-p[j].y,1.f,i);
-                }
+    // Assign each cell a contiguous range in Morton order by propagating
+    // parent offsets down the mass hierarchy. Keep the leaf lists intact
+    // until all exact near-field interactions have used them.
+    float *sx=(float *)(g+4), *sy=sx+n, *fx=sy+n, *fy=fx+n;
+    int *ids=(int *)(fy+n), *leaves=ids+n;
+    int offset=0;
+    for(int i=0;i<4;i++){
+        if(w>2)g[i].head=offset;
+        else leaves[i]=offset;
+        offset+=g[i].mass;
+    }
+    for(int d=4;d<=w;d*=2){
+        cell *child=g-d*d;
+        for(int y=0;y<d;y+=2)for(int x=0;x<d;x+=2){
+            int start=g[(y/2)*(d/2)+x/2].head;
+            for(int a=0;a<2;a++)for(int b=0;b<2;b++){
+                int idx=(y+a)*d+x+b;
+                if(d==w)leaves[idx]=start;
+                else child[idx].head=start;
+                start+=child[idx].mass;
             }
-        const cell *cells=grid;
-        for(int d=w;d>2;d/=2,cx>>=1,cy>>=1){
+        }
+        g=child;
+    }
+    for(int cy=0;cy<w;cy++)for(int cx=0;cx<w;cx++){
+        int row=cy*w+cx, j0=leaves[row];
+        for(int i=grid[row].head-1;i>=0;i=next[i]-1){
+            float x=p[i].x,y=p[i].y;
+            point f={0,0};
+            for(int a=imax(0,cy-1);a<=imin(w-1,cy+1);a++)
+                for(int b=imax(0,cx-1);b<=imin(w-1,cx+1);b++){
+                    const cell *c=grid+a*w+b;
+                    if(c->mass>128){
+                        int self=(cx==b && cy==a);
+                        repel(&f,x-c->x,y-c->y,c->mass-self,i);
+                    } else for(int j=c->head-1;j>=0;j=next[j]-1){
+                        if(i!=j)repel(&f,x-p[j].x,y-p[j].y,1.f,i);
+                    }
+                }
+            ids[j0]=i;
+            sx[j0]=x;sy[j0]=y;
+            fx[j0]=f.x;fy[j0]=f.y;
+            j0++;
+        }
+    }
+    cell *cells=grid;
+    for(int d=w;d>2;d/=2){
+        cell *parent=cells+d*d;
+        for(int cy=0;cy<d;cy++)for(int cx=0;cx<d;cx++){
+            cell target=cells[cy*d+cx];
+            if(!target.mass)continue;
             int ymin=imax(0,(cy&~1)-2), ymax=imin(d,(cy&~1)+4);
             int xmin=imax(0,(cx&~1)-2), xmax=imin(d,(cx&~1)+4);
-            for(int a=ymin;a<ymax;a++)for(int b=xmin;b<xmax;b++){
-                if(a>=cy-1 && a<=cy+1 && b>=cx-1 && b<=cx+1)continue;
-                const cell *c=cells+a*d+b;
-                if(c->mass)repel(&f,x-c->x,y-c->y,c->mass,i);
+            // All targets here share a 6x6 source window minus the
+            // 3x3 neighborhood already evaluated on the finer level.
+            // Keep row order, compacting away empty cells in place.
+            struct {float x,y,m;} src[27];
+            int len=0;
+            for(int a=ymin;a<ymax;a++){
+                const cell *row=cells+a*d;
+                int end=(a>=cy-1 && a<=cy+1)?cx-1:xmax;
+                for(int b=xmin;b<end;b++){
+                    src[len].x=row[b].x;
+                    src[len].y=row[b].y;
+                    src[len].m=row[b].mass;
+                    len+=(row[b].mass!=0);
+                }
+                for(int b=end+3;b<xmax;b++){
+                    src[len].x=row[b].x;
+                    src[len].y=row[b].y;
+                    src[len].m=row[b].mass;
+                    len+=(row[b].mass!=0);
+                }
             }
-            cells+=d*d;
+            int start=d==w?leaves[cy*d+cx]:target.head;
+            int end=start+target.mass;
+            int i=start;
+#ifdef __wasm_simd128__
+            // One target per SIMD lane preserves scalar summation order.
+            for(;i+4<=end;i+=4){
+                v128_t x=wasm_v128_load(sx+i),y=wasm_v128_load(sy+i);
+                v128_t ax=wasm_v128_load(fx+i),ay=wasm_v128_load(fy+i);
+                for(int t=0;t<len;t++){
+                    v128_t dx=wasm_f32x4_sub(x,wasm_f32x4_splat(src[t].x));
+                    v128_t dy=wasm_f32x4_sub(y,wasm_f32x4_splat(src[t].y));
+                    v128_t r=wasm_f32x4_add(wasm_f32x4_mul(dx,dx),wasm_f32x4_mul(dy,dy));
+                    if(wasm_v128_any_true(wasm_f32x4_lt(r,wasm_f32x4_splat(1)))){
+                        v128_t small=wasm_f32x4_lt(r,wasm_f32x4_splat(1.e-12f));
+                        if(wasm_v128_any_true(small)){
+                            v128_t lanes=wasm_v128_load(ids+i);
+                            v128_t mx=wasm_i32x4_eq(wasm_v128_and(lanes,wasm_i32x4_splat(1)),wasm_i32x4_splat(1));
+                            v128_t my=wasm_i32x4_eq(wasm_v128_and(lanes,wasm_i32x4_splat(2)),wasm_i32x4_splat(2));
+                            dx=wasm_v128_bitselect(wasm_v128_bitselect(wasm_f32x4_splat(.6f),wasm_f32x4_splat(-.6f),mx),dx,small);
+                            dy=wasm_v128_bitselect(wasm_v128_bitselect(wasm_f32x4_splat(.8f),wasm_f32x4_splat(-.8f),my),dy,small);
+                            r=wasm_v128_bitselect(wasm_f32x4_splat(1),r,small);
+                        }
+                        r=wasm_f32x4_max(r,wasm_f32x4_sqrt(r));
+                    }
+                    v128_t m=wasm_f32x4_div(wasm_f32x4_splat(src[t].m),r);
+                    ax=wasm_f32x4_add(ax,wasm_f32x4_mul(dx,m));
+                    ay=wasm_f32x4_add(ay,wasm_f32x4_mul(dy,m));
+                }
+                wasm_v128_store(fx+i,ax);
+                wasm_v128_store(fy+i,ay);
+            }
+#endif
+            for(;i<end;i++){
+                float x=sx[i],y=sy[i];
+                point f={fx[i],fy[i]};
+                for(int t=0;t<len;t++)repel(&f,x-src[t].x,y-src[t].y,src[t].m,ids[i]);
+                fx[i]=f.x;
+                fy[i]=f.y;
+            }
         }
-        v[i].x+=f.x*q;
-        v[i].y+=f.y*q;
+        cells=parent;
+    }
+    for(int i=0;i<n;i++){
+        v[ids[i]].x+=fx[i]*q;
+        v[ids[i]].y+=fy[i]*q;
     }
 }
 

@@ -44,6 +44,8 @@ small.setCamera(2.25,5000,0);
 assert.deepEqual(pixel(320,240),[255,255,255,255]);
 small.setCamera(1,0,0);
 assert.deepEqual(pixel(320,240),before);
+// Limit the simulated no-Wasm environment to the synchronous fallback test.
+const wasm=global.WebAssembly;
 global.WebAssembly=undefined;
 global.window={};
 delete require.cache[require.resolve("../assets/offline-viewer.js")];
@@ -53,4 +55,5 @@ assert.deepEqual(pixel(320,240),[0,0,255,255]);
 const plain=window.LargeGraphsOffline.renderBuffers("id",xy,ij);
 plain.setCamera(2.25,0,0);
 assert.ok(pixel(320,240)[2]>pixel(320,240)[0]);
+global.WebAssembly=wasm;
 console.log("Packed colors, connectivity, camera, validation and fallback passed");

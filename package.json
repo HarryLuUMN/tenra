@@ -5,7 +5,7 @@
   "license":"MIT",
   "scripts":{
     "build":"node build.cjs",
-    "test":"node test/packed.cjs && node test/offline-raster.cjs && node test/force.cjs && node test/tenra.cjs && node test/atlas.cjs && node test/grid.cjs"
+    "test":"node test/packed.cjs && node test/offline-raster.cjs && node test/force.cjs && node test/tenra.cjs && node test/atlas.cjs && node test/grid.cjs && node test/minimal.cjs"
   },
   "devDependencies":{"@napi-rs/canvas":"0.1.97"}
 }

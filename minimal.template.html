@@ -5,16 +5,25 @@
 const N = 10_000; // 节点数
 const M = N - 1;  // 边数
 
-const edges = new Uint32Array(2 * M);
-for (let i = 0; i < M; i++) {
-  const a = i < N - 1 ? i + 1 : Math.floor(Math.random() * N);
-  edges[2 * i] = a;
-  edges[2 * i + 1] = i < N - 1 ? (a - 1) >> 1 : (a + 1 + Math.floor(Math.random() * (N - 1))) % N;
-}
+try {
+  if (!Number.isSafeInteger(N) || N < 1 || !Number.isSafeInteger(M) || M < 0)
+    throw Error('节点数必须是正整数，边数必须是非负整数。');
+  if (N > 8_388_480)
+    throw Error('当前设置为 ' + N.toLocaleString('en-US') + ' 个节点，超过 Tenra Grid32 的 8,388,480 个节点上限。请减小 N 后刷新。');
 
-const xy = await Tenra.layoutGPU(N, edges, {cutoff: 32}).catch(() => {
-  const start = Float32Array.from({length: 2 * N}, () => Math.random() * 1000);
-  return Tenra.force(start, edges).step(300);
-});
-Tenra.render('graph', xy, edges);
+  const edges = new Uint32Array(2 * M);
+  for (let i = 0; i < M; i++) {
+    const a = i < N - 1 ? i + 1 : Math.floor(Math.random() * N);
+    edges[2 * i] = a;
+    edges[2 * i + 1] = i < N - 1 ? (a - 1) >> 1 : (a + 1 + Math.floor(Math.random() * (N - 1))) % N;
+  }
+
+  const xy = await Tenra.layoutGPU(N, edges, {cutoff: 32}).catch(() => {
+    const start = Float32Array.from({length: 2 * N}, () => Math.random() * 1000);
+    return Tenra.force(start, edges).step(300);
+  });
+  Tenra.render('graph', xy, edges);
+} catch (error) {
+  document.getElementById('graph').textContent = error.message;
+}
 </script>

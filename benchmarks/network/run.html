@@ -40,9 +40,18 @@ async function reference(){
   }
   const errors=[];
   for(const charge of [0,.018])for(const reorder of [false,true]){
-    const test=await Tenra.networkGPU(document.createElement('canvas'),n,new Uint32Array(edges),{positions,reorder,charge});
+    const test=await Tenra.networkGPU(document.createElement('canvas'),n,new Uint32Array(edges),{positions,reorder,charge,neighborhoods:1});
     try{
+      const before=await test.positionsAt(n);
+      for(const index of [0,null]){
+        test.select(index);
+        await test.fit();
+        test.redraw();
+      }
+      const after=await test.positionsAt(n);
+      if(!before.every((v,i)=>v===after[i]))throw Error('Paused position changed');
       const check=await test.audit();
+      if(check.frame!==1)throw Error('Paused redraw advanced a step');
       const gpu=await test.positionsAt(n);
       const error=Math.max(...gpu.map((v,i)=>Math.abs(v-xy[i]-.14*(f[i]/Math.max(1,d[i>>1])+charge*field[i]))));
       if(!(error<=1.1/32767)||check.incidences!==edges.length||check.mass!==n)throw Error('Reference mismatch '+error);
@@ -56,7 +65,7 @@ try {
   const referenceMaxErrors=await reference();
   const start=performance.now();
   const kind=args.get('kind')||'community';
-  const demo=args.has('demo');
+  const detail=args.has('detail'),demo=detail||args.has('demo');
   let edges=demo?await Tenra.createFixture(n,kind):Tenra.networkFixture(n,kind,42);
   const generate=performance.now()-start;
   const budget=Number(args.get('budget')||32768);
@@ -69,6 +78,10 @@ try {
     const result=await network.audit();
     if(result.mass!==n||result.incidences!==2*data.m)throw Error(JSON.stringify(result));
     return result;
+  }
+  if(detail){
+    data.detail=network.neighborhoods[0];
+    network.select(0);
   }
   data.first=await audit();
   data.trials=[];

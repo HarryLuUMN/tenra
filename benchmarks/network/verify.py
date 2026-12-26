@@ -73,3 +73,13 @@ if __name__=='__main__':
         assert x['init']>=x['generate']+x['indexMs']>=0
         checks=verify(x,revision)
         assert checks==final['hubs'], 'Plain demo diverged from standard hubs audits'
+
+    print()
+    heading()
+    local=json.loads((root/'detail.json').read_text())
+    assert local['demo'] and local['monochrome'] and local['kind']=='hubs'
+    assert local['detail']['nodes']==64 and local['detail']['edges']==70
+    for k in ('seed','seedBlock','charge','rest','rate','damping','queueDepth','reorder'):
+        assert local[k]==viewers['0f1c197'][k]
+    checks=verify(local,'local')
+    assert checks==final['hubs'], 'Local view changed the full-network simulation audits'

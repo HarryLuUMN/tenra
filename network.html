@@ -1868,8 +1868,8 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   ${monochrome?`
   let count=image[u32(xy.y)*W+u32(xy.x)];
   if(count==0u){discard;}
-  let mean=f32(N)/(4.*cam.view.z*cam.view.z);
-  let gray=0.75*mean/(mean+f32(count));
+  let full=max(1.,2.*f32(N)/(cam.view.z*cam.view.z));
+  let gray=0.82*(1.-min(1.,f32(count)/full));
   return vec4f(vec3f(gray),1.);`:`
   let t=log2(1.+f32(image[u32(xy.y)*W+u32(xy.x)]));
   let cold=vec3f(0.013,0.026,0.071);

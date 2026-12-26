@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 global.window={Tenra:{}};
-require('../assets/network.js');
+require('../tenra.js');
+assert.equal(typeof window.Tenra.networkGPU,'function');
 require('../assets/net-demo.js');
 const {indexGraph,networkFixture}=window.Tenra;
 function check(n,edges) {

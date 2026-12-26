@@ -1575,3 +1575,404 @@ window.TenraGrid={prepare};
     return {load,setPositions,frame,pick,positions,check:()=>!gl.isContextLost()&&gl.getError()===gl.NO_ERROR};
   };
 })();
+(function(Tenra) {
+  'use strict';
+  const threshold=32;
+
+  function indexGraph(n,edges,budget=32768,reorder=false) {
+    if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
+    if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
+    if(!Number.isSafeInteger(budget)||budget<0)throw RangeError('Invalid edge display budget');
+    const m=edges.length/2,k=Math.min(m,budget);
+    let offsets=new Uint32Array(n+1),ids=new Uint32Array(Math.max(1,edges.length));
+    for(let i=0;i<edges.length;i++){
+      const a=edges[i];
+      if(a>=n)throw RangeError('Invalid endpoint at '+i);
+      offsets[a+1]++;
+    }
+    let cursor=0,heavy=0,maxDegree=0,isolates=0;
+    for(let i=1;i<=n;i++){
+      const degree=offsets[i];
+      if(degree>threshold)heavy++;
+      if(!degree)isolates++;
+      maxDegree=Math.max(degree,maxDegree);
+      offsets[i]=cursor;
+      cursor+=degree;
+    }
+    for(let i=0;i<edges.length;i+=2){
+      const a=edges[i],b=edges[i+1];
+      ids[offsets[a+1]++]=b;
+      ids[offsets[b+1]++]=a;
+    }
+    const hubs=new Uint32Array(Math.max(1,heavy));
+    if(heavy)for(let i=0,j=0;i<n;i++)if(offsets[i+1]-offsets[i]>threshold)hubs[j++]=i;
+    const lines=new Uint32Array(Math.max(2,k*2));
+    for(let i=0;i<k;i++){
+      const base=2*Math.floor((i+.5)*m/k);
+      lines[2*i]=edges[base];lines[2*i+1]=edges[base+1];
+    }
+    let order=null;
+    if(reorder){
+      const rank=new Uint32Array(n);
+      order=new Uint32Array(n);
+      let tail=0,head=0;
+      for(let root=0;root<n;root++){
+        if(rank[root])continue;
+        order[tail]=root;rank[root]=++tail;
+        while(head<tail){
+          const v=order[head++],end=offsets[v+1];
+          for(let k=offsets[v];k<end;k++){
+            const u=ids[k];
+            if(!rank[u]){order[tail]=u;rank[u]=++tail}
+          }
+        }
+      }
+      const cols=new Uint32Array(ids.length),rows=new Uint32Array(n+1);
+      let j=0;
+      for(let i=0;i<n;i++){
+        const v=order[i],end=offsets[v+1];
+        for(let k=offsets[v];k<end;k++)cols[j++]=rank[ids[k]]-1;
+        rows[i+1]=j;
+      }
+      for(let i=0;i<k*2;i++)lines[i]=rank[lines[i]]-1;
+      for(let i=0;i<heavy;i++)hubs[i]=rank[hubs[i]]-1;
+      offsets=rows;ids=cols;
+    }
+    return {offsets,ids,hubs,lines,order,stats:{n,m,heavy,isolates,maxDegree,displayEdges:k,reorder}};
+  }
+
+  async function prepare(n,edges,budget,reorder,consume){
+    if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder);
+    const body='const threshold='+threshold+';'+indexGraph.toString()+`
+      onmessage=({data})=>{
+        try{
+          const graph=indexGraph(...data);
+          postMessage(graph,Object.values(graph).filter(ArrayBuffer.isView).map(x=>x.buffer));
+        }catch(e){postMessage({error:e.message})}
+      };`;
+    const url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}));
+    const worker=new Worker(url);
+    try{
+      return await new Promise((resolve,reject)=>{
+        worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+        worker.onerror=e=>reject(Error(e.message));
+        worker.postMessage([n,edges,budget,reorder],consume?[edges.buffer]:[]);
+      });
+    }finally{worker.terminate();URL.revokeObjectURL(url)}
+  }
+
+  function kernel(n,w,h,heavy,charge,seedBlock) {
+    return `
+const N=${n}u;
+const W=${w}u;
+const H=${h}u;
+struct Camera { view:vec4f, brush:vec4f, force:vec4f }
+@group(0) @binding(0) var<storage,read> src:array<u32>;
+@group(0) @binding(1) var<storage,read_write> dst:array<u32>;
+@group(0) @binding(2) var<storage,read> rows:array<u32>;
+@group(0) @binding(3) var<storage,read> cols:array<u32>;
+@group(0) @binding(4) var<storage,read_write> bins:array<atomic<u32>>;
+@group(0) @binding(5) var<uniform> cam:Camera;
+@group(0) @binding(6) var<storage,read> hubs:array<u32>;
+@group(0) @binding(7) var<storage,read_write> visits:array<atomic<u32>>;
+@group(0) @binding(8) var<storage,read> image:array<u32>;
+@group(0) @binding(9) var<storage,read> lines:array<u32>;
+
+@group(0) @binding(10) var forceImage:texture_storage_2d<rgba16float,write>;
+@group(0) @binding(11) var field:texture_2d<f32>;
+@group(0) @binding(12) var filterField:sampler;
+@compute @workgroup_size(8,8)
+fn chargeGrid(@builtin(global_invocation_id) g:vec3u){
+  let x=(vec2f(g.xy)+0.5)/24.-1.;
+  var f=vec2f(0.);
+  const K=min(N,4096u);
+  for(var j=0u;j<K;j++){
+    let id=j*(N/K)+(j*(N%K))/K;
+    let delta=x-unpack2x16snorm(src[id]);
+    f+=delta/(dot(delta,delta)+0.0025);
+  }
+  textureStore(forceImage,vec2i(g.xy),vec4f(f/f32(K)-2.8*x,0.,0.));
+}
+
+fn rand(id:u32)->f32 {
+  var x=id*747796405u+2891336453u;
+  x=((x>>((x>>28u)+4u))^x)*277803737u;
+  return f32((x>>22u)^x)*2.32830644e-10;
+}
+@compute @workgroup_size(256)
+fn seed(@builtin(global_invocation_id) g:vec3u){
+  let i=g.x+1048576u*g.y;
+  if(i>=N){return;}
+  let a=rand(2u*i)*6.2831853;
+  var p=0.92*sqrt(rand(2u*i+1u))*vec2f(cos(a),sin(a));
+  if(${seedBlock}u>0u){
+    let g=i/max(1u,${seedBlock}u);
+    let angle=rand(g+N)*6.2831853;
+    let center=0.74*sqrt(rand(g+2u*N))*vec2f(cos(angle),sin(angle));
+    p=p*0.055+center;
+  }
+  dst[i]=pack2x16snorm(p);
+}
+fn screen(p:vec2f)->vec2f {
+  return (p-cam.view.xy)*cam.view.z+vec2f(f32(W),f32(H))*0.5;
+}
+fn spring(p:vec2f,j:u32)->vec2f {
+  let q=unpack2x16snorm(src[cols[j]]);
+  let d=q-p;
+  return d*(1.-cam.force.x*inverseSqrt(max(dot(d,d),1e-12)));
+}
+fn integrate(i:u32,p:vec2f,f:vec2f,degree:u32){
+  var a=f/f32(max(1u,degree));
+  ${charge?'a+=f32('+charge+')*textureSampleLevel(field,filterField,0.5*p+0.5,0.).xy;':''}
+  if(cam.brush.w!=0.){
+    let d=p-cam.brush.xy;
+    a+=d*max(0.,1.-dot(d,d)*cam.brush.z)*cam.brush.w;
+  }
+  let prev=unpack2x16snorm(dst[i]);
+  let q=p+(p-prev)*cam.force.z+a*cam.force.y;
+  dst[i]=pack2x16snorm(q);
+  let pixel=vec2i(floor(screen(p)));
+  if(u32(pixel.x)<W && u32(pixel.y)<H){
+    atomicAdd(&bins[u32(pixel.y)*W+u32(pixel.x)],1u);
+  }
+  if(cam.view.w>0.){atomicAdd(&visits[i%65536u],degree);}
+}
+@compute @workgroup_size(256)
+fn update(@builtin(global_invocation_id) g:vec3u){
+  let i=g.x+1048576u*g.y;
+  if(i>=N){return;}
+  let lo=rows[i];let hi=rows[i+1u];
+  if(hi-lo>${threshold}u){return;}
+  let p=unpack2x16snorm(src[i]);
+  var f=vec2f(0.);
+  if(lo<hi){f+=spring(p,lo);}
+  if(lo+1u<hi){f+=spring(p,lo+1u);}
+  if(lo+2u<hi){f+=spring(p,lo+2u);}
+  if(lo+3u<hi){f+=spring(p,lo+3u);}
+  for(var j=lo+4u;j<hi;j++){f+=spring(p,j);}
+  integrate(i,p,f,hi-lo);
+}
+var<workgroup> partial:array<vec2f,64>;
+@compute @workgroup_size(64)
+fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
+  let k=g.x+4096u*g.y;
+  if(k>=${heavy}u){return;}
+  let i=hubs[k];
+  let p=unpack2x16snorm(src[i]);
+  let lo=rows[i];let hi=rows[i+1u];
+  var f=vec2f(0.);
+  for(var j=lo+t;j<hi;j+=64u){f+=spring(p,j);}
+  partial[t]=f;
+  workgroupBarrier();
+  for(var stride=32u;stride>0u;stride>>=1u){
+    if(t<stride){partial[t]+=partial[t+stride];}
+    workgroupBarrier();
+  }
+  if(t==0u){integrate(i,p,partial[0],hi-lo);}
+}
+@vertex fn full(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  return vec4f(select(-1.,3.,i==1u),select(-1.,3.,i==2u),0.,1.);
+}
+@fragment fn color(@builtin(position) xy:vec4f)->@location(0) vec4f{
+  let t=log2(1.+f32(image[u32(xy.y)*W+u32(xy.x)]));
+  let cold=vec3f(0.013,0.026,0.071);
+  let blue=vec3f(0.08,0.28,0.72);
+  let mint=vec3f(0.14,0.88,0.9);
+  let k=clamp(log2(f32(N)/(f32(W)*f32(H))+1.),0.,7.);
+  let local=clamp((t-k+0.5)/4.8,0.,1.);
+  let low=mix(cold,vec3f(0.17,0.28,0.77),smoothstep(0.,k+1.,t));
+  let high=mix(blue,mint,smoothstep(0.,0.62,local));
+  let ink=mix(low,high,smoothstep(0.,0.36,local));
+  let tint=mix(ink,vec3f(1.,0.86,0.59),smoothstep(0.45,1.,local));
+  return vec4f(select(cold,max(vec3f(0.06,0.17,0.38),tint),t>0.),1.);
+}
+@vertex fn branch(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  let p=screen(unpack2x16snorm(src[lines[i]]))/vec2f(f32(W),f32(H));
+  return vec4f(p*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
+}
+@fragment fn line()->@location(0) vec4f {return vec4f(0.45,0.8,1.,cam.force.w);}
+`;
+  }
+  async function networkGPU(canvas,n,edges,opt={}) {
+    const w=canvas.width,h=canvas.height;
+    const {positions,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
+    if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>100000000)throw RangeError('Invalid seed block');
+    if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
+    if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
+    const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
+    if(!adapter)throw Error('WebGPU unavailable');
+    const limit=Math.max(4*(n+1),edges.byteLength,4*w*h,262144);
+    const keys=['maxBufferSize','maxStorageBufferBindingSize'];
+    if(keys.some(k=>adapter.limits[k]<limit))throw Error('WebGPU needs '+limit+' bytes per storage binding');
+    const begin=performance.now();
+    let long=0,samples=0;
+    for(let j=0;j<edges.length;j+=2*Math.max(1,Math.floor(edges.length/8192))){
+      if(Math.abs(edges[j]-edges[j+1])>65536)long++;
+      samples++;
+    }
+    const reorder=opt.reorder??(n>=1000000 && long>.25*samples);
+    let graph=await prepare(n,edges,edgeBudget,reorder,opt.consume===true);
+    const order=graph.order;
+    const stats={...graph.stats,indexMs:performance.now()-begin};
+    const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
+    let failure;
+    device.onuncapturederror=e=>{failure=e.error};
+    device.lost.then(e=>{failure=Error(e.message||'GPU lost')});
+    const queue=device.queue;
+    try{
+      device.pushErrorScope('out-of-memory');
+      device.pushErrorScope('validation');
+      const ctx=canvas.getContext('webgpu');
+      const format=navigator.gpu.getPreferredCanvasFormat();
+      ctx.configure({device,format,alphaMode:'opaque'});
+      const B=GPUBufferUsage;
+      const alloc=(size,usage=B.STORAGE|B.COPY_SRC|B.COPY_DST)=>device.createBuffer({size,usage});
+      function upload(data){
+        const b=device.createBuffer({size:data.byteLength,usage:B.STORAGE,mappedAtCreation:true});
+        new Uint32Array(b.getMappedRange()).set(data);
+        b.unmap();return b;
+      }
+      const rows=upload(graph.offsets),cols=upload(graph.ids),hubs=upload(graph.hubs),lines=upload(graph.lines);
+      graph=null;
+      const state=[alloc(n*4),alloc(n*4)],bins=alloc(w*h*4),visits=alloc(262144),params=alloc(48,B.UNIFORM|B.COPY_DST);
+      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge,seedBlock)});
+      const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
+      if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
+      const compute=entryPoint=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}});
+      const render=(vert,frag,topology,blend)=>device.createRenderPipelineAsync({layout:'auto',vertex:{module,entryPoint:vert},primitive:{topology},
+        fragment:{module,entryPoint:frag,targets:[{format,blend}]}});
+      const [seed,step,hub,fill,draw]=await Promise.all([compute('seed'),compute('update'),stats.heavy?compute('hub'):null,
+        render('full','color','triangle-list'),render('branch','line','line-list',{color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{}})]);
+      const group=(pipe,map)=>device.createBindGroup({layout:pipe.getBindGroupLayout(0),
+        entries:Object.entries(map).map(([k,buffer])=>({binding:Number(k),resource:Number(k)>=10?buffer:{buffer}}))});
+      const storage=state.map((s,i)=>({0:s,1:state[1-i],2:rows,3:cols,4:bins,5:params,7:visits}));
+      let fieldPass,fieldGroups;
+      if(charge){
+        const field=device.createTexture({size:[48,48],format:'rgba16float',
+          usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING}).createView();
+        const sampler=device.createSampler({magFilter:'linear',minFilter:'linear'});
+        fieldPass=await compute('chargeGrid');
+        fieldGroups=state.map(s=>group(fieldPass,{0:s,10:field}));
+        for(const config of storage)Object.assign(config,{11:field,12:sampler});
+      }
+      const groups=storage.map(map=>group(step,map));
+      const big=hub&&storage.map(map=>group(hub,{...map,6:hubs}));
+      const branches=state.map(s=>group(draw,{0:s,5:params,9:lines}));
+      const pixels=group(fill,{8:bins});
+      const dispatch=pass=>pass.dispatchWorkgroups(Math.min(4096,Math.ceil(n/256)),Math.ceil(n/1048576));
+      const enc=device.createCommandEncoder();
+      if(positions){
+        const tmp=new Int16Array(Math.min(n,1048576)*2);
+        for(let i=0;i<positions.length;i+=tmp.length){
+          const count=Math.min(tmp.length,positions.length-i);
+          for(let j=0;j<count;j++){
+            const v=positions[order?2*order[(i+j)>>1]+(j&1):i+j];
+            if(!(Math.abs(v)<=1))throw RangeError('Initial coordinates must be in [-1,1]');
+            tmp[j]=Math.round(v*32767);
+          }
+          queue.writeBuffer(state[0],2*i,tmp,0,count);
+        }
+      }else{
+        const pass=enc.beginComputePass();
+        pass.setPipeline(seed);pass.setBindGroup(0,group(seed,{1:state[0]}));
+        dispatch(pass);pass.end();
+      }
+      enc.copyBufferToBuffer(state[0],0,state[1],0,n*4);
+      queue.submit([enc.finish()]);
+      const bad=await device.popErrorScope(),oom=await device.popErrorScope();
+      if(bad||oom)throw bad||oom;
+      await queue.onSubmittedWorkDone();
+      let frame=0,pending,tail;
+      const camera=new Float32Array([0,0,Math.min(w,h)*.48,0,0,0,0,0,rest,rate,damping,opacity]);
+      function tick(audit=false){
+        if(failure)throw failure;
+        const enc=device.createCommandEncoder(),side=frame%2;
+        camera[3]=Number(audit);
+        queue.writeBuffer(params,0,camera);
+        enc.clearBuffer(bins);
+        if(audit)enc.clearBuffer(visits);
+        const pass=enc.beginComputePass();
+        if(fieldPass){
+          pass.setPipeline(fieldPass);pass.setBindGroup(0,fieldGroups[side]);pass.dispatchWorkgroups(6,6);
+        }
+        pass.setPipeline(step);pass.setBindGroup(0,groups[side]);dispatch(pass);
+        if(hub){
+          pass.setPipeline(hub);pass.setBindGroup(0,big[side]);
+          pass.dispatchWorkgroups(Math.min(4096,stats.heavy),Math.ceil(stats.heavy/4096));
+        }
+        pass.end();
+        const paint=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
+        paint.setPipeline(fill);paint.setBindGroup(0,pixels);paint.draw(3);
+        if(stats.displayEdges){
+          paint.setPipeline(draw);paint.setBindGroup(0,branches[side]);paint.draw(stats.displayEdges*2);
+        }
+        paint.end();queue.submit([enc.finish()]);frame++;
+      }
+      async function read(buffer,size){
+        const staging=alloc(size,B.COPY_DST|B.MAP_READ);
+        const enc=device.createCommandEncoder();
+        enc.copyBufferToBuffer(buffer,0,staging,0,size);
+        queue.submit([enc.finish()]);
+        await staging.mapAsync(GPUMapMode.READ);
+        const out=staging.getMappedRange().slice(0);
+        staging.unmap();staging.destroy();return out;
+      }
+      async function audit(){
+        tick(true);
+        const mass=new Uint32Array(await read(bins,w*h*4));
+        const counts=new Uint32Array(await read(visits,262144));
+        const blocks=Math.ceil(n/64);
+        const totals=alloc(blocks*8);
+        const mod=device.createShaderModule({code:`
+          @group(0) @binding(0) var<storage,read> a:array<u32>;
+          @group(0) @binding(1) var<storage,read> b:array<u32>;
+          @group(0) @binding(2) var<storage,read_write> out:array<vec2u>;
+          @compute @workgroup_size(256) fn compare(@builtin(global_invocation_id) id:vec3u){
+            if(id.x>=${blocks}u){return;}
+            var moved=0u;var border=0u;
+            for(var j=0u;j<64u;j++){
+              let i=id.x+j*${blocks}u;
+              if(i<${n}u){
+                if(a[i]!=b[i]){moved++;}
+                if(any(abs(unpack2x16snorm(a[i]))>=vec2f(1.))){border++;}
+              }
+            }
+            out[id.x]=vec2u(moved,border);
+          }`});
+        const check=await device.createComputePipelineAsync({layout:'auto',compute:{module:mod,entryPoint:'compare'}});
+        const enc=device.createCommandEncoder(),pass=enc.beginComputePass();
+        pass.setPipeline(check);pass.setBindGroup(0,group(check,{0:state[frame%2],1:state[1-frame%2],2:totals}));
+        pass.dispatchWorkgroups(Math.ceil(blocks/256));pass.end();queue.submit([enc.finish()]);
+        const values=new Uint32Array(await read(totals,blocks*8));
+        totals.destroy();
+        let moved=0,border=0,occupied=0,peak=0;
+        for(let i=0;i<values.length;i+=2){moved+=values[i];border+=values[i+1]}
+        for(const v of mass){if(v)occupied++;peak=Math.max(peak,v)}
+        if(failure)throw failure;
+        return {frame,mass:mass.reduce((x,y)=>x+y,0),incidences:counts.reduce((x,y)=>x+y,0),occupied,peak,moved,border};
+      }
+      async function paced(cb){
+        await pending;
+        tick();
+        pending=tail;
+        tail=queue.onSubmittedWorkDone();
+        if(cb)tail.then(cb);
+      }
+      async function positionsAt(count){
+        if(!Number.isInteger(count)||count<1||count>n)throw RangeError('Invalid sample size');
+        const xy=new Int16Array(await read(state[frame%2],4*(order?n:count)));
+        if(!order)return Float32Array.from(xy,x=>x/32767);
+        const out=new Float32Array(count*2);
+        for(let i=0;i<n;i++){
+          const id=order[i];
+          if(id<count){out[id*2]=xy[i*2]/32767;out[id*2+1]=xy[i*2+1]/32767}
+        }
+        return out;
+      }
+      return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
+        info:{...stats,w,h,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
+    }catch(e){device.destroy();throw e}
+  }
+  Tenra.indexGraph=indexGraph;
+  Tenra.networkGPU=networkGPU;
+})(window.Tenra);

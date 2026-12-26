@@ -2,7 +2,8 @@ const fs = require('node:fs');
 const sources = ['assets/force-viewer.js','assets/offline-viewer.js','assets/grid.js','assets/tenra.js','assets/atlas.js'];
 const bundle = '/*! Tenra | MIT | Copyright (c) 2026 Yilin Lu */\n' +
   sources.map(path => fs.readFileSync(path,'utf8')).join('\n');
-fs.writeFileSync('tenra.js',bundle);
+const library=bundle+fs.readFileSync('assets/network.js','utf8');
+fs.writeFileSync('tenra.js',library);
 const atlas = fs.readFileSync('atlas.html','utf8');
 fs.writeFileSync('starweave.html',atlas.replace('<script src="tenra.js"></script>',()=>'<script>'+bundle+'</script>'));
 const tree=fs.readFileSync('assets/tree.js','utf8');
@@ -19,5 +20,5 @@ await Tenra.mountTree(document.getElementById('graph'), N);
 `;
 fs.writeFileSync('tree.html',demo+'<script>'+bundle+tree+'</script>\n');
 const network=fs.readFileSync('network.template.html','utf8');
-const plugins=['assets/network.js','assets/net-demo.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
-fs.writeFileSync('network.html',network+'<script>'+bundle+plugins+'</script>\n</html>\n');
+const generator=fs.readFileSync('assets/net-demo.js','utf8');
+fs.writeFileSync('network.html',network+'<script>'+library+'\n'+generator+'</script>\n</html>\n');

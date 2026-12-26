@@ -4,7 +4,7 @@ import json
 import math
 
 root = Path(__file__).parent
-def verify(data):
+def verify(data, label=None):
     assert data["n"] == 100_000_000
     assert (data["w"],data["h"]) == (1200,800)
     assert data["m"] == (200_000_000 if data['kind']=='hubs' else 100_000_000)
@@ -27,7 +27,7 @@ def verify(data):
         assert c["incidences"]==2*data["m"]
         assert 0<c["moved"]<=c["mass"] and c["occupied"]>0
     assert data['last']==checks[-1]
-    label='demo' if data.get('demo') else data['kind']
+    label=label or ('demo' if data.get('demo') else data['kind'])
     for scene in (*scenes,'all'):
         ts=[t for t in data["trials"] if scene=='all' or t["scene"]==scene]
         gaps=sorted(y-x for t in ts for x,y in zip(t["completed"],t["completed"][1:]))
@@ -38,9 +38,12 @@ def verify(data):
         print(f"| {label} | {scene} | {medianfps:.2f} | {rate:.2f} | {low:.2f} | {p95:.1f} | {max(gaps):.1f} |")
     return checks
 
-def table(file):
+def heading():
     print('| Graph | Scene | Median updates/s | Pooled updates/s | Min window | p95 ms | Max ms |')
     print('|---|---|---:|---:|---:|---:|---:|')
+
+def table(file):
+    heading()
     records=json.loads((root/file).read_text())
     assert len(records)==3
     by_graph={('demo' if x.get('demo') else x['kind']):x for x in records}
@@ -57,3 +60,16 @@ if __name__=='__main__':
     print()
     final=table('pacing.json')
     assert final==baseline, 'Queue depth changed the GPU audit results'
+
+    print()
+    heading()
+    viewers=json.loads((root/'monochrome.json').read_text())
+    assert set(viewers)=={'ba5b00c','0f1c197'}
+    for revision,x in viewers.items():
+        assert x['monochrome'] and x['demo'] and x['kind']=='hubs'
+        assert x['seed']==42 and x['seedBlock']==0 and not x['reorder']
+        assert (x['charge'],x['rest'],x['rate'],x['damping'])==(.018,.03,.14,.82)
+        assert (x['queueDepth'],x['displayEdges'],x['opacity'])==(2,32768,.16)
+        assert x['init']>=x['generate']+x['indexMs']>=0
+        checks=verify(x,revision)
+        assert checks==final['hubs'], 'Plain demo diverged from standard hubs audits'

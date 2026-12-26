@@ -1,6 +1,6 @@
 # Browser API
 
-[Tenra](../README.md) · [Examples](../examples/) · [Development](development.md)
+[Tenra](../README.md) · [Examples](https://github.com/HarryLuUMN/tenra-gallery/tree/main/examples) · [Development](development.md)
 
 Load [tenra.js](../tenra.js) before calling `Tenra`. Use `render` for supplied coordinates, `layoutGPU` to compute a layout once, and `networkGPU` to keep the large graph simulation on the GPU.
 
@@ -51,7 +51,7 @@ async function draw() {
 draw().catch(console.error);
 ```
 
-WebGPU requires a compatible adapter and a secure browser context. If a local file cannot access WebGPU, serve the directory with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000/). The viewer and live simulation work with supplied positions when WebGPU is unavailable.
+WebGPU requires a compatible adapter and a secure browser context. If a local file cannot access WebGPU, serve the directory containing your page with `python3 -m http.server 8000 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000/). The viewer and live simulation work with supplied positions when WebGPU is unavailable.
 
 ## Large networks
 
@@ -77,7 +77,7 @@ view.redraw();
 | `await view.done()` | Wait for submitted GPU work to complete. |
 | `view.destroy()` | Release the device after stopping the animation loop. |
 
-The explicit network solver integrates every edge. It estimates long-range repulsion from up to 4,096 sources. The full view samples up to 32,768 lines by default. Use `edgeBudget` to adjust the display limit. See the [algorithm and memory notes](../benchmarks/network/README.md#api) and [example notebook](../examples/Network.ipynb).
+The explicit network solver integrates every edge. It estimates long-range repulsion from up to 4,096 sources. The full view samples up to 32,768 lines by default. Use `edgeBudget` to adjust the display limit. See the [algorithm and memory notes](../benchmarks/network/README.md#api) and [example notebook](https://github.com/HarryLuUMN/tenra-gallery/blob/main/examples/Network.ipynb).
 
 ## How the engine works
 

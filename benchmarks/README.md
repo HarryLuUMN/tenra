@@ -8,13 +8,13 @@ Start with [explicit networks](network/) for ordinary graphs. The tree experimen
 | [Tree](tree/) | WebGPU simulation and edge projection on a 100M-node binary tree | [Full edges](tree/results/full.json) · [Level of detail](tree/results/lod.json) |
 | [Version comparisons](compare/) | Paired layout, rendering, interaction and graph construction runs | [Raw samples](compare/results/) |
 | [GPU grid](gpu-grid/) | Grid and Barnes–Hut layout speed and numerical checks | [Validation](gpu-grid/results/validation.json) |
-| [Starweave gallery](galaxy/) | Library comparisons with matched graph inputs | [Gallery](galaxy/Starweave-Gallery.html) · [Images](galaxy/shots/) · [Measurements](galaxy/results/) |
+| [Starweave gallery](galaxy/) | Library comparisons with matched graph inputs | [Gallery](https://github.com/HarryLuUMN/tenra-gallery/blob/main/comparison/Starweave-Gallery.html) · [Images](https://github.com/HarryLuUMN/tenra-gallery/tree/main/comparison/shots) · [Measurements](galaxy/results/) |
 
 [优化迭代记录](optimization-history.md) · [Paired measurements](optimization-history.csv)
 
 ## Verify the saved runs
 
-From the repository root, run `npm run check:results` with Python 3 installed. It checks the network, tree, version comparison and grid archives. It reads local files and needs no GPU. The gallery has separate [build and motion checks](galaxy/README.md#build-notes).
+From the repository root, run `npm run check:results` with Python 3 installed. It checks the network, tree, version comparison and grid archives. It reads local files and needs no GPU. The gallery has separate [build and motion checks](https://github.com/HarryLuUMN/tenra-gallery/blob/main/comparison/README.md#build-notes).
 
 ## Run a browser experiment
 

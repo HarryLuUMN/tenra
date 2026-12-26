@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra/main/Tenra-Starter.zip"><strong>Download starter</strong></a> &nbsp;·&nbsp;
-  <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra/main/network.html">100M demo</a> &nbsp;·&nbsp;
-  <a href="examples/">Examples</a> &nbsp;·&nbsp;
+  <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/Tenra-Starter.zip"><strong>Download starter</strong></a> &nbsp;·&nbsp;
+  <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/network.html">100M demo</a> &nbsp;·&nbsp;
+  <a href="https://github.com/HarryLuUMN/tenra-gallery">Gallery</a> &nbsp;·&nbsp;
   <a href="docs/api.md">API</a> &nbsp;·&nbsp;
   <a href="benchmarks/">Benchmarks</a> &nbsp;·&nbsp;
   <a href="LICENSE">MIT</a>
@@ -19,7 +19,7 @@
 
 ## Quick start
 
-Extract [Tenra-Starter.zip](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/Tenra-Starter.zip) and open `quickstart.html`. Edit the node and edge arrays to try your own data. The starter works offline.
+Extract [Tenra-Starter.zip](https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/Tenra-Starter.zip) and open `quickstart.html`. Edit the node and edge arrays to try your own data. The starter works offline.
 
 For an existing page, put [tenra.js](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/tenra.js) beside your HTML file. The script includes the WebAssembly kernels.
 
@@ -44,17 +44,11 @@ Each node has an `x, y` pair. Each edge connects two zero-based node indices. Dr
 
 <p align="center"><sub>903 nodes · 1,542 edges · Synthetic network rendered by Tenra’s WebAssembly rasterizer</sub></p>
 
-## Choose a demo
+## Examples
 
-| Goal | Open | What to expect |
-| --- | --- | --- |
-| Learn the controls | [index.html](index.html) | Switch between 480, 5,000 and 50,000 nodes in a checkout. |
-| Explore a large network | [network.html](network.html) | Inspect connected neighborhoods or the density of the entire graph with WebGPU. |
-| Adjust the graph size | [minimal.html](examples/minimal.html) | Edit `N` and `M` at the top of one standalone file. |
-| Explore Starweave | [starweave.html](examples/starweave.html) | A separate WebGL 2 showcase with a designed layout. |
-| Compare libraries | [Comparison gallery](benchmarks/galaxy/) | View matched inputs, live renderers and archived images. |
+[Download Tenra Gallery](https://github.com/HarryLuUMN/tenra-gallery/archive/refs/heads/main.zip), extract it and open `index.html`. Choose from seven demos, including the interactive network, the 100M-node WebGPU viewer and the Starweave library comparison. The gallery also includes two Jupyter notebooks.
 
-[All examples and controls](examples/) · [Load an edge list](examples/README.md#general-networks-with-100-million-vertices) · [Browser API](docs/api.md)
+[Gallery](https://github.com/HarryLuUMN/tenra-gallery) · [Controls and data formats](https://github.com/HarryLuUMN/tenra-gallery/tree/main/examples) · [Library comparison](https://github.com/HarryLuUMN/tenra-gallery/tree/main/comparison)
 
 ## Performance
 
@@ -64,6 +58,6 @@ On an M4 Pro, the [100M-node study](benchmarks/network/) used a synthetic networ
 
 ## Development
 
-Edit [source modules](assets/) and [demo templates](assets/templates/). Run `npm run build` to refresh the checked-in files. The [development guide](docs/development.md) maps each output to its source and explains how to run the tests.
+Edit [source modules](assets/) and run `npm run build` to refresh [tenra.js](tenra.js). The [development guide](docs/development.md) maps each output to its source and explains how to run the tests.
 
 Tenra grew out of [Tenra.jl](https://github.com/HarryLuUMN/tenra.jl), formerly LargeGraphs.jl.

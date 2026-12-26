@@ -2,13 +2,13 @@
 
 [Recorded data](results/) · [All benchmarks](../README.md)
 
-[Standalone viewer](../../network.html) · [Single-frame queue results](results/formal.json) · [Two-frame queue results](results/pacing.json) · [Recompute](verify.py) · [Harness](run.html)
+[Standalone viewer](https://github.com/HarryLuUMN/tenra-gallery/blob/main/network.html) · [Single-frame queue results](results/formal.json) · [Two-frame queue results](results/pacing.json) · [Recompute](verify.py) · [Harness](run.html)
 
 **Apple M4 Pro, 24 GiB, Edge 159, WebGPU Metal 3, 1200 × 800.** The older tree implementation at b11493e derives parents and children from IDs. Here, three configurations cover two explicit undirected edge lists. All link incidences enter each spring step. Physical display refresh is not measured.
 
 ## Neighborhood inspection
 
-[Viewer](../../network.html) · [Raw timings](results/detail.json) · [Rendering revision](https://github.com/HarryLuUMN/tenra/commit/0e1031c)
+[Viewer](https://github.com/HarryLuUMN/tenra-gallery/blob/main/network.html) · [Raw timings](results/detail.json) · [Rendering revision](https://github.com/HarryLuUMN/tenra/commit/0e1031c)
 
 The viewer runs 64 steps during loading and opens paused on one of eight connected samples. Each comes from a breadth-first traversal of the actual adjacency, adding up to three unseen neighbors per vertex until reaching 64 vertices or exhausting that component. The roots are endpoints of evenly spaced sampled links. These neighborhoods illustrate local structure. They need not represent the degree distribution of the graph. All distinct internal non-loop pairs are drawn once. Overlapping vertices can still coincide. Parallel edges and loops remain in the full solver.
 
@@ -37,7 +37,7 @@ All ten coverage audits matched the archived full-network hubs run. They count a
 
 ## Previous monochrome overview
 
-[Raw measurements](results/monochrome.json) · [Viewer source](../../assets/templates/network.html) · [Tested revision](https://github.com/HarryLuUMN/tenra/commit/0f1c197)
+[Raw measurements](results/monochrome.json) · [Viewer source](https://github.com/HarryLuUMN/tenra-gallery/blob/main/assets/templates/network.html) · [Tested revision](https://github.com/HarryLuUMN/tenra/commit/0f1c197)
 
 The default viewer starts the 100M-vertex, 200M-edge hubs network at ungrouped random positions with the standard force settings. Zoom in to see black points and light gray edges on white. Lines are sampled at 32,768 links and intersections keep the same shade. The solver processes all 200M links. Every visible node contributes to a pixel count. Gray levels vary linearly with those counts up to saturation at `max(1, 2N / zoom²)`, where zoom is the camera scale in pixels per world unit.
 

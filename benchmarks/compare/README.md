@@ -99,7 +99,9 @@ node benchmarks/compare/api.cjs ../tenra-control
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [pair-grid.html](http://127.0.0.1:8000/pair-grid.html), [pair-api.html](http://127.0.0.1:8000/pair-api.html) and [pair-star.html](http://127.0.0.1:8000/pair-star.html) one at a time in a hardware-accelerated browser. Wait for completion and choose **Save results**. For the live sweep open [Starweave](http://127.0.0.1:8000/examples/starweave.html#bench=1500000) and leave the tab visible. Each tier runs for 3.2 s including 0.6 s warmup. Store any new captures separately to preserve the checked-in results.
+Open [pair-grid.html](http://127.0.0.1:8000/pair-grid.html), [pair-api.html](http://127.0.0.1:8000/pair-api.html) and [pair-star.html](http://127.0.0.1:8000/pair-star.html) one at a time in a hardware-accelerated browser. Wait for completion and choose **Save results**.
+
+For the live sweep, serve a sibling [Tenra Gallery](https://github.com/HarryLuUMN/tenra-gallery) checkout in a second terminal with `python3 -m http.server 8001 --bind 127.0.0.1 --directory ../tenra-gallery`. Check the [bundled engine revision](https://github.com/HarryLuUMN/tenra-gallery/blob/main/assets/engine-revision.txt) before collecting data. Open [Starweave](http://127.0.0.1:8001/examples/starweave.html#bench=1500000) and leave the tab visible. Each tier runs for 3.2 s including 0.6 s warmup. Store any new captures separately to preserve the checked-in results.
 
 The WebAssembly binaries can be rebuilt with Zig 0.16.0 before running the bundle build.
 

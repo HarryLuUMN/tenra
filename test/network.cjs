@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 global.window={Tenra:{}};
 require('../tenra.js');
 assert.equal(typeof window.Tenra.networkGPU,'function');
-require('../assets/net-demo.js');
+require('../benchmarks/network/fixture.js');
 const {indexGraph,networkFixture}=window.Tenra;
 function check(n,edges) {
   const {offsets,ids,hubs,stats}=indexGraph(n,edges);
@@ -41,11 +41,6 @@ verifyPermutation(40001,networkFixture(40001));
 console.log('Reordered CSR rows, hubs and sampled links map back to their input IDs');
 const {networkDemoOptions}=window.Tenra;
 assert.deepEqual(networkDemoOptions,{consume:true,monochrome:true,opacity:0.16,neighborhoods:8});
-const fs=require('node:fs');
-const page=fs.readFileSync(require.resolve('../network.html'),'utf8');
-assert.ok(page.includes('Tenra.networkGPU(canvas,N,edges,Tenra.networkDemoOptions)'));
-assert.ok(!page.includes('hubStyle'));
-console.log('Network demo uses standard physics and initialization for every input');
 for(const reorder of [false,true]){
   for(const [n,edges] of [[9871,networkFixture(9871,'hubs')],[10,new Uint32Array([1,2,2,1,2,2,2,3,8,9])],[5,new Uint32Array(0)]]){
     const {samples,order}=indexGraph(n,edges,32768,reorder,8);

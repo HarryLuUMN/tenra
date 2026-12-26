@@ -7,3 +7,4 @@ node_modules/
 __pycache__/
 
 /examples/tree-preview.html
+/examples/network-preview.html

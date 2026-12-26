@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tenra · 100M validation</title>
+<style>body{margin:0;background:#030712;color:white}canvas{width:min(100vw,1200px);display:block}pre{white-space:pre-wrap}</style>
+<pre>Initializing</pre>
+<canvas width="1200" height="800"></canvas>
+<script src="../../tenra.js"></script>
+<script src="../../assets/network.js"></script>
+<script src="../../assets/net-demo.js"></script>
+<script type="module">
+const args=new URLSearchParams(location.search);
+const n=Number(args.get('n')||100000000), frames=Number(args.get('frames')||36);
+const status=document.querySelector('pre'),paint=s=>status.textContent=s;
+const start=performance.now();
+let network;
+try {
+  const kind=args.get('kind')||'community';
+  let edges=Tenra.networkFixture(n,kind,42);
+  const generate=performance.now()-start;
+  const budget=Number(args.get('budget')||32768);
+  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget});
+  edges=null;
+  const data={kind,seed:42,generate,...network.info,ua:navigator.userAgent,init:performance.now()-start,frames};
+  const cam=network.camera,fit=cam.slice();
+  const nextFrame=()=>new Promise(requestAnimationFrame);
+  async function audit(){
+    const result=await network.audit();
+    if(result.mass!==n||result.incidences!==2*data.m)throw Error(JSON.stringify(result));
+    return result;
+  }
+  data.first=await audit();
+  data.trials=[];
+  for(let r=0;r<Number(args.get('runs')||1);r++){
+    const scenes=frames<40?['overview']:['overview','camera','force'];
+    for(let j=0;j<scenes.length;j++){
+      const scene=scenes[(j+r)%scenes.length];
+      paint('Measuring '+scene+' · '+(r+1));
+      cam.set(fit);
+      for(let i=0;i<(frames<40?3:20);i++){await nextFrame();await network.frame()}
+      await network.done();
+      const times=[],completed=[],raf=[];
+      const begin=performance.now();
+      for(let i=0;i<frames;i++){
+        const stamp=await nextFrame();
+        if(document.hidden)throw Error('Test hidden');
+        const angle=2*Math.PI*i/frames;
+        if(scene==='camera'){
+          cam[0]=0.16*Math.sin(angle);
+          cam[1]=0.06*Math.sin(angle*2);
+          cam[2]=fit[2]*(1.5-0.5*Math.cos(angle));
+        }
+        if(scene==='force'){
+          cam[4]=0.35+0.11*Math.sin(angle);
+          cam[5]=0.21+0.08*Math.sin(angle*2);
+          cam[6]=(cam[2]/90)**2;
+          cam[7]=0.18;
+        }
+        await network.frame(()=>completed.push(performance.now()-begin));
+        times.push(performance.now()-begin);
+        raf.push(stamp-begin);
+      }
+      await network.done();
+      const elapsed=performance.now()-begin;
+      if(completed.length!==frames)throw Error('Missing GPU completion');
+      data.trials.push({scene,times,raf,completed,elapsed,fps:frames*1000/elapsed});
+      cam.set(fit);
+      data.trials.at(-1).check=await audit();
+    }
+  }
+  data.last=data.trials.at(-1).check;
+  if(args.has('record'))await fetch('/record',{method:'POST',body:JSON.stringify(data)});
+  paint('Finished '+JSON.stringify(data.first)+' '+JSON.stringify(data.last)+' '+JSON.stringify(data.trials.map(t=>[t.scene,t.fps,t.check.mass,t.check.moved])));
+  const download=document.createElement('a');
+  download.textContent='Save trial JSON';
+  download.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  download.download='tenra-network.json';
+  status.append(' ',download);
+}catch(e){paint('Failed '+e.message)}
+finally{network?.destroy()}
+</script>

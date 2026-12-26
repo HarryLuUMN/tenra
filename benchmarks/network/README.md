@@ -1,0 +1,7 @@
+# Explicit networks
+
+Load tenra.js and assets/network.js. Call `const view = await Tenra.networkGPU(canvas, n, edges)` with a flat Uint32Array of zero-based endpoint pairs. Animate by calling `await view.frame()` on animation frames. Release with `view.destroy()`. This experimental WebGPU path requires room for the graph in memory. The node limit is 100 million. The largest individual buffer must fit both device storage binding and buffer limits.
+
+The solver reads both directions of each edge, averages Hooke forces by degree and applies damped Verlet integration. Compressed coordinates are signed normalized 16-bit pairs on a bounded domain. Rest length is 0.03. A stretched link attracts and a compressed link repels. There is no all-pairs charge. Loops contribute zero force and two incidences. Parallel edges retain multiplicity. Each vertex deposits a density count when in the viewport. By default up to 32,768 input links are stroked at regular index intervals. Set edgeBudget to choose another display limit independently from physics.
+
+The first 20-frame checks in baseline.json use the M4 Pro and Edge 159, after b11493e lacked this path. Run run.html in a WebGPU browser under localhost. The community case is a ring with additional edges including random local chords, block hubs and cross-block connections. The random case draws endpoints independently using successive xorshift32 outputs. Both are synthetic multigraphs. Each diagnostic audit adds a step and sums row lengths in the GPU integration pass, checks node deposits and scans both state buffers.

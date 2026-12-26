@@ -14,7 +14,7 @@ const next=()=>new Promise(requestAnimationFrame);
 const start=performance.now();
 let tree;
 try {
-  tree=await Tenra.treeGPU(document.querySelector('canvas'),n);
+  tree=await Tenra.treeGPU(document.querySelector('canvas'),n,{fullEdges:!args.has('lod')});
   const data={...tree.info,ua:navigator.userAgent,init:performance.now()-start,frames};
   paint('Checking density');
   tree.tick();

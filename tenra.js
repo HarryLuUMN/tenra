@@ -1661,7 +1661,7 @@ window.TenraGrid={prepare};
     }finally{worker.terminate();URL.revokeObjectURL(url)}
   }
 
-  function kernel(n,w,h,heavy,charge,seedBlock) {
+  function kernel(n,w,h,heavy,charge,seedBlock,monochrome) {
     return `
 const N=${n}u;
 const W=${w}u;
@@ -1774,6 +1774,12 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   return vec4f(select(-1.,3.,i==1u),select(-1.,3.,i==2u),0.,1.);
 }
 @fragment fn color(@builtin(position) xy:vec4f)->@location(0) vec4f{
+  ${monochrome?`
+  let count=image[u32(xy.y)*W+u32(xy.x)];
+  if(count==0u){discard;}
+  let mean=f32(N)/(4.*cam.view.z*cam.view.z);
+  let gray=0.75*mean/(mean+f32(count));
+  return vec4f(vec3f(gray),1.);`:`
   let t=log2(1.+f32(image[u32(xy.y)*W+u32(xy.x)]));
   let cold=vec3f(0.013,0.026,0.071);
   let blue=vec3f(0.08,0.28,0.72);
@@ -1784,18 +1790,18 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   let high=mix(blue,mint,smoothstep(0.,0.62,local));
   let ink=mix(low,high,smoothstep(0.,0.36,local));
   let tint=mix(ink,vec3f(1.,0.86,0.59),smoothstep(0.45,1.,local));
-  return vec4f(select(cold,max(vec3f(0.06,0.17,0.38),tint),t>0.),1.);
+  return vec4f(select(cold,max(vec3f(0.06,0.17,0.38),tint),t>0.),1.);`}
 }
 @vertex fn branch(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
   let p=screen(unpack2x16snorm(src[lines[i]]))/vec2f(f32(W),f32(H));
   return vec4f(p*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
 }
-@fragment fn line()->@location(0) vec4f {return vec4f(0.45,0.8,1.,cam.force.w);}
+@fragment fn line()->@location(0) vec4f {return ${monochrome?'vec4f(vec3f(1.-cam.force.w),1.)':'vec4f(0.45,0.8,1.,cam.force.w)'};}
 `;
   }
   async function networkGPU(canvas,n,edges,opt={}) {
     const w=canvas.width,h=canvas.height;
-    const {positions,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
+    const {positions,monochrome=false,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
     if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>100000000)throw RangeError('Invalid seed block');
     if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
     if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
@@ -1835,7 +1841,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const rows=upload(graph.offsets),cols=upload(graph.ids),hubs=upload(graph.hubs),lines=upload(graph.lines);
       graph=null;
       const state=[alloc(n*4),alloc(n*4)],bins=alloc(w*h*4),visits=alloc(262144),params=alloc(48,B.UNIFORM|B.COPY_DST);
-      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge,seedBlock)});
+      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge,seedBlock,monochrome)});
       const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
       if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
       const compute=entryPoint=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}});
@@ -1858,7 +1864,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const groups=storage.map(map=>group(step,map));
       const big=hub&&storage.map(map=>group(hub,{...map,6:hubs}));
       const branches=state.map(s=>group(draw,{0:s,5:params,9:lines}));
-      const pixels=group(fill,{8:bins});
+      const pixels=group(fill,monochrome?{5:params,8:bins}:{8:bins});
       const dispatch=pass=>pass.dispatchWorkgroups(Math.min(4096,Math.ceil(n/256)),Math.ceil(n/1048576));
       const enc=device.createCommandEncoder();
       if(positions){
@@ -1901,11 +1907,13 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
           pass.dispatchWorkgroups(Math.min(4096,stats.heavy),Math.ceil(stats.heavy/4096));
         }
         pass.end();
-        const paint=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
-        paint.setPipeline(fill);paint.setBindGroup(0,pixels);paint.draw(3);
+        const paint=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[1,1,1,1]}]});
+        const nodes=()=>{paint.setPipeline(fill);paint.setBindGroup(0,pixels);paint.draw(3)};
+        if(!monochrome)nodes();
         if(stats.displayEdges){
           paint.setPipeline(draw);paint.setBindGroup(0,branches[side]);paint.draw(stats.displayEdges*2);
         }
+        if(monochrome)nodes();
         paint.end();queue.submit([enc.finish()]);frame++;
       }
       async function read(buffer,size){
@@ -1970,7 +1978,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         return out;
       }
       return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
-        info:{...stats,w,h,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
+        info:{...stats,w,h,monochrome,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
     }catch(e){device.destroy();throw e}
   }
   Tenra.indexGraph=indexGraph;

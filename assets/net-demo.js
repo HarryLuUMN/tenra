@@ -50,6 +50,6 @@
       });
     }finally{worker.terminate();URL.revokeObjectURL(url)}
   };
-  Tenra.hubStyle={seedBlock:262144,charge:.0006,rest:.007,opacity:.38,edgeBudget:131072};
+  Tenra.networkDemoOptions=Object.freeze({consume:true,monochrome:true,opacity:0.16});
   Tenra.networkFixture=networkFixture;
 })(window.Tenra);

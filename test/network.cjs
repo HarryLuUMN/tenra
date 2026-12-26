@@ -39,3 +39,10 @@ function verifyPermutation(n,edges){
 verifyPermutation(9871,networkFixture(9871,'random'));
 verifyPermutation(40001,networkFixture(40001));
 console.log('Reordered CSR rows, hubs and sampled links map back to their input IDs');
+const {networkDemoOptions}=window.Tenra;
+assert.deepEqual(networkDemoOptions,{consume:true,monochrome:true,opacity:0.16});
+const fs=require('node:fs');
+const page=fs.readFileSync(require.resolve('../network.html'),'utf8');
+assert.ok(page.includes('Tenra.networkGPU(canvas,N,edges,Tenra.networkDemoOptions)'));
+assert.ok(!page.includes('hubStyle'));
+console.log('Network demo uses standard physics and initialization for every input');

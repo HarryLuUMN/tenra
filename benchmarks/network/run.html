@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Tenra · 100M validation</title>
-<style>body{margin:0;background:#030712;color:white}canvas{width:min(100vw,1200px);display:block}pre{white-space:pre-wrap}</style>
+<style>body{margin:0;background:white;color:#222}canvas{width:min(100vw,1200px);display:block}pre{white-space:pre-wrap}</style>
 <pre>Initializing</pre>
 <canvas width="1200" height="800"></canvas>
 <script src="../../tenra.js"></script>
@@ -60,7 +60,7 @@ try {
   let edges=demo?await Tenra.createFixture(n,kind):Tenra.networkFixture(n,kind,42);
   const generate=performance.now()-start;
   const budget=Number(args.get('budget')||32768);
-  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget,consume:true,seedBlock:Number(args.get('block')||0),reorder:args.has('reorder')?true:undefined,charge:Number(args.get('charge')||0.018),...(demo&&kind==='hubs'?Tenra.hubStyle:{})});
+  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget,consume:true,seedBlock:Number(args.get('block')||0),reorder:args.has('reorder')?true:undefined,charge:Number(args.get('charge')||0.018),...(demo?Tenra.networkDemoOptions:{})});
   edges=null;
   const data={demo,referenceMaxErrors,kind,seed:42,generate,...network.info,ua:navigator.userAgent,init:performance.now()-start,frames};
   const cam=network.camera,fit=cam.slice();

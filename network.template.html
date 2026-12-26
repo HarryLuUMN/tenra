@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <title>Tenra · Network</title>
 <style>
-body{margin:0;background:#030712;color:#d0ebff;font:15px system-ui}
+body{margin:0;background:white;color:#222;font:15px system-ui}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;cursor:crosshair}
 output{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
 </style>
@@ -45,8 +45,7 @@ async function start(file){
     report(file?'正在读取边表…':'正在生成 '+N.toLocaleString('en-US')+' 个节点的网络…');
     const edges=file?new Uint32Array(await file.arrayBuffer()):await Tenra.createFixture(N,graph);
     report('正在为 '+(edges.length/2).toLocaleString('en-US')+' 条边建立索引…');
-    const opts=(!file&&graph==='hubs')?Tenra.hubStyle:{};
-    view=await Tenra.networkGPU(canvas,N,edges,{consume:true,...opts});
+    view=await Tenra.networkGPU(canvas,N,edges,Tenra.networkDemoOptions);
     status.textContent='';
     paused=false;request();
   }catch(e){report(e)}

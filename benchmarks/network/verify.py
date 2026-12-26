@@ -41,11 +41,19 @@ def verify(data):
 def table(file):
     print('| Graph | Scene | Median updates/s | Pooled updates/s | Min window | p95 ms | Max ms |')
     print('|---|---|---:|---:|---:|---:|---:|')
-    return {('demo' if x.get('demo') else x['kind']):verify(x) for x in json.loads((root/file).read_text())}
+    records=json.loads((root/file).read_text())
+    assert len(records)==3
+    by_graph={('demo' if x.get('demo') else x['kind']):x for x in records}
+    assert set(by_graph)=={'random','hubs','demo'}
+    for label,x in by_graph.items():
+        assert x.get("queueDepth",1)==(2 if file=="pacing.json" else 1)
+        assert x["seed"]==42 and x["kind"]==("random" if label=="random" else "hubs")
+        assert x["displayEdges"]==(131072 if label=="demo" else 32768)
+        assert x["init"]>=x["generate"]+x["indexMs"]>=0
+    return {label:verify(by_graph[label]) for label in ("random","hubs","demo")}
 
 if __name__=='__main__':
     baseline=table('formal.json')
-    if (root/'pacing.json').is_file():
-        print()
-        for k,checks in table('pacing.json').items():
-            assert checks==baseline[k]
+    print()
+    final=table('pacing.json')
+    assert final==baseline, 'Queue depth changed the GPU audit results'

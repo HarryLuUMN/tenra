@@ -50,6 +50,6 @@
       });
     }finally{worker.terminate();URL.revokeObjectURL(url)}
   };
-  Tenra.networkDemoOptions=Object.freeze({consume:true,monochrome:true,opacity:0.16});
+  Tenra.networkDemoOptions=Object.freeze({consume:true,monochrome:true,opacity:0.16,neighborhoods:8});
   Tenra.networkFixture=networkFixture;
 })(window.Tenra);

@@ -1579,10 +1579,11 @@ window.TenraGrid={prepare};
   'use strict';
   const threshold=32;
 
-  function indexGraph(n,edges,budget=32768,reorder=false) {
+  function indexGraph(n,edges,budget=32768,reorder=false,neighborhoods=0) {
     if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
     if(!Number.isSafeInteger(budget)||budget<0)throw RangeError('Invalid edge display budget');
+    if(!Number.isInteger(neighborhoods)||neighborhoods<0||neighborhoods>16)throw RangeError('Expected 0 to 16 neighborhoods');
     const m=edges.length/2,k=Math.min(m,budget);
     let offsets=new Uint32Array(n+1),ids=new Uint32Array(Math.max(1,edges.length));
     for(let i=0;i<edges.length;i++){
@@ -1638,11 +1639,33 @@ window.TenraGrid={prepare};
       for(let i=0;i<heavy;i++)hubs[i]=rank[hubs[i]]-1;
       offsets=rows;ids=cols;
     }
-    return {offsets,ids,hubs,lines,order,stats:{n,m,heavy,isolates,maxDegree,displayEdges:k,reorder}};
+    const samples=[];
+    for(let t=0;t<neighborhoods;t++){
+      const root=k?lines[2*Math.floor((t+.5)*k/neighborhoods)]:m?ids[Math.floor((t+.5)*ids.length/neighborhoods)]:Math.floor((t+.5)*n/neighborhoods);
+      const nodes=[root],seen=new Set(nodes),links=[];
+      // A bounded fan-out keeps a single large hub from filling the sample.
+      for(let i=0;i<nodes.length&&nodes.length<64;i++){
+        const u=nodes[i];
+        let added=0;
+        for(let j=offsets[u];j<offsets[u+1]&&added<3&&nodes.length<64;j++){
+          const v=ids[j];
+          if(!seen.has(v)){seen.add(v);nodes.push(v);added++}
+        }
+      }
+      for(const u of nodes){
+        const linked=new Set();
+        for(let j=offsets[u];j<offsets[u+1];j++){
+          const v=ids[j];
+          if(u<v&&seen.has(v)&&!linked.has(v)){links.push(u,v);linked.add(v)}
+        }
+      }
+      samples.push({nodes,links,root:order?order[root]:root});
+    }
+    return {offsets,ids,hubs,lines,order,samples,stats:{n,m,heavy,isolates,maxDegree,displayEdges:k,reorder}};
   }
 
-  async function prepare(n,edges,budget,reorder,consume){
-    if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder);
+  async function prepare(n,edges,budget,reorder,consume,neighborhoods){
+    if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder,neighborhoods);
     const body='const threshold='+threshold+';'+indexGraph.toString()+`
       onmessage=({data})=>{
         try{
@@ -1656,7 +1679,7 @@ window.TenraGrid={prepare};
       return await new Promise((resolve,reject)=>{
         worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
         worker.onerror=e=>reject(Error(e.message));
-        worker.postMessage([n,edges,budget,reorder],consume?[edges.buffer]:[]);
+        worker.postMessage([n,edges,budget,reorder,neighborhoods],consume?[edges.buffer]:[]);
       });
     }finally{worker.terminate();URL.revokeObjectURL(url)}
   }
@@ -1721,6 +1744,17 @@ fn spring(p:vec2f,j:u32)->vec2f {
   let d=q-p;
   return d*(1.-cam.force.x*inverseSqrt(max(dot(d,d),1e-12)));
 }
+fn deposit(p:vec2f){
+  let pixel=vec2i(floor(screen(p)));
+  if(u32(pixel.x)<W && u32(pixel.y)<H){
+    atomicAdd(&bins[u32(pixel.y)*W+u32(pixel.x)],1u);
+  }
+}
+@compute @workgroup_size(256)
+fn recount(@builtin(global_invocation_id) g:vec3u){
+  let i=g.x+1048576u*g.y;
+  if(i<N){deposit(unpack2x16snorm(src[i]));}
+}
 fn integrate(i:u32,p:vec2f,f:vec2f,degree:u32){
   var a=f/f32(max(1u,degree));
   ${charge?'a+=f32('+charge+')*textureSampleLevel(field,filterField,0.5*p+0.5,0.).xy;':''}
@@ -1731,10 +1765,7 @@ fn integrate(i:u32,p:vec2f,f:vec2f,degree:u32){
   let prev=unpack2x16snorm(dst[i]);
   let q=p+(p-prev)*cam.force.z+a*cam.force.y;
   dst[i]=pack2x16snorm(q);
-  let pixel=vec2i(floor(screen(p)));
-  if(u32(pixel.x)<W && u32(pixel.y)<H){
-    atomicAdd(&bins[u32(pixel.y)*W+u32(pixel.x)],1u);
-  }
+  deposit(p);
   if(cam.view.w>0.){atomicAdd(&visits[i%65536u],degree);}
 }
 @compute @workgroup_size(256)
@@ -1792,6 +1823,17 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   let tint=mix(ink,vec3f(1.,0.86,0.59),smoothstep(0.45,1.,local));
   return vec4f(select(cold,max(vec3f(0.06,0.17,0.38),tint),t>0.),1.);`}
 }
+struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
+@vertex fn point(@builtin(vertex_index) i:u32,@builtin(instance_index) j:u32)->Dot{
+  let uv=vec2f(f32(i%2u),f32(i/2u))*2.-1.;
+  let p=(screen(unpack2x16snorm(src[lines[j]]))+uv*5.)/vec2f(f32(W),f32(H));
+  return Dot(vec4f(p*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),uv);
+}
+@fragment fn dotInk(in:Dot)->@location(0) vec4f {
+  if(dot(in.uv,in.uv)>1.){discard;}
+  return vec4f(vec3f(0.08),1.);
+}
+@fragment fn linkInk()->@location(0) vec4f {return vec4f(vec3f(0.43),1.);}
 @vertex fn branch(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
   let p=screen(unpack2x16snorm(src[lines[i]]))/vec2f(f32(W),f32(H));
   return vec4f(p*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
@@ -1811,14 +1853,14 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
     const keys=['maxBufferSize','maxStorageBufferBindingSize'];
     if(keys.some(k=>adapter.limits[k]<limit))throw Error('WebGPU needs '+limit+' bytes per storage binding');
     const begin=performance.now();
-    let long=0,samples=0;
+    let long=0,examined=0;
     for(let j=0;j<edges.length;j+=2*Math.max(1,Math.floor(edges.length/8192))){
       if(Math.abs(edges[j]-edges[j+1])>65536)long++;
-      samples++;
+      examined++;
     }
-    const reorder=opt.reorder??(n>=1000000 && long>.25*samples);
-    let graph=await prepare(n,edges,edgeBudget,reorder,opt.consume===true);
-    const order=graph.order;
+    const reorder=opt.reorder??(n>=1000000 && long>.25*examined);
+    let graph=await prepare(n,edges,edgeBudget,reorder,opt.consume===true,opt.neighborhoods??0);
+    const {order,samples}=graph;
     const stats={...graph.stats,indexMs:performance.now()-begin};
     const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
     let failure;
@@ -1847,7 +1889,8 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const compute=entryPoint=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}});
       const render=(vert,frag,topology,blend)=>device.createRenderPipelineAsync({layout:'auto',vertex:{module,entryPoint:vert},primitive:{topology},
         fragment:{module,entryPoint:frag,targets:[{format,blend}]}});
-      const [seed,step,hub,fill,draw]=await Promise.all([compute('seed'),compute('update'),stats.heavy?compute('hub'):null,
+      const [recount,points,links,seed,step,hub,fill,draw]=await Promise.all([
+        compute('recount'),samples.length&&render('point','dotInk','triangle-strip'),samples.length&&render('branch','linkInk','line-list'),compute('seed'),compute('update'),stats.heavy?compute('hub'):null,
         render('full','color','triangle-list'),render('branch','line','line-list',{color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{}})]);
       const group=(pipe,map)=>device.createBindGroup({layout:pipe.getBindGroupLayout(0),
         entries:Object.entries(map).map(([k,buffer])=>({binding:Number(k),resource:Number(k)>=10?buffer:{buffer}}))});
@@ -1863,6 +1906,12 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       }
       const groups=storage.map(map=>group(step,map));
       const big=hub&&storage.map(map=>group(hub,{...map,6:hubs}));
+      const countGroups=state.map(s=>group(recount,{0:s,4:bins,5:params}));
+      const detail=samples.map(({nodes,links:edges,root})=>{
+        const vertices=upload(new Uint32Array(nodes)),pairs=edges.length&&upload(new Uint32Array(edges));
+        const bind=(pipe,buf)=>state.map(s=>group(pipe,{0:s,5:params,9:buf}));
+        return {root,nodes,edgeCount:edges.length/2,dots:bind(points,vertices),lines:pairs&&bind(links,pairs)};
+      });
       const branches=state.map(s=>group(draw,{0:s,5:params,9:lines}));
       const pixels=group(fill,monochrome?{5:params,8:bins}:{8:bins});
       const dispatch=pass=>pass.dispatchWorkgroups(Math.min(4096,Math.ceil(n/256)),Math.ceil(n/1048576));
@@ -1890,7 +1939,31 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       await queue.onSubmittedWorkDone();
       let frame=0,pending,tail;
       const camera=new Float32Array([0,0,Math.min(w,h)*.48,0,0,0,0,0,rest,rate,damping,opacity]);
-      function tick(audit=false){
+      let selected=null;
+      function select(index){
+        if(index!==null&&!detail[index])throw RangeError('Unknown neighborhood');
+        selected=index===null?null:detail[index];
+      }
+      async function fit(){
+        if(!selected){camera.set([0,0,Math.min(w,h)*.48]);return}
+        const part=selected,bytes=part.nodes.length*4;
+        const staging=alloc(bytes,B.COPY_DST|B.MAP_READ);
+        try{
+          const enc=device.createCommandEncoder(),src=state[frame%2];
+          part.nodes.forEach((v,i)=>enc.copyBufferToBuffer(src,4*v,staging,4*i,4));
+          queue.submit([enc.finish()]);
+          await staging.mapAsync(GPUMapMode.READ);
+          const xy=new Int16Array(staging.getMappedRange());
+          let xmin=1,ymin=1,xmax=-1,ymax=-1;
+          for(let i=0;i<xy.length;i+=2){
+            const x=xy[i]/32767,y=xy[i+1]/32767;
+            xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);
+            ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+          }
+          if(part===selected)camera.set([(xmin+xmax)/2,(ymin+ymax)/2,Math.min(160000,.82*w/(xmax-xmin),.82*h/(ymax-ymin))]);
+        }finally{staging.destroy()}
+      }
+      function tick(audit=false,advance=true,paintFrame=true){
         if(failure)throw failure;
         const enc=device.createCommandEncoder(),side=frame%2;
         camera[3]=Number(audit);
@@ -1898,23 +1971,37 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         enc.clearBuffer(bins);
         if(audit)enc.clearBuffer(visits);
         const pass=enc.beginComputePass();
-        if(fieldPass){
-          pass.setPipeline(fieldPass);pass.setBindGroup(0,fieldGroups[side]);pass.dispatchWorkgroups(6,6);
-        }
-        pass.setPipeline(step);pass.setBindGroup(0,groups[side]);dispatch(pass);
-        if(hub){
-          pass.setPipeline(hub);pass.setBindGroup(0,big[side]);
-          pass.dispatchWorkgroups(Math.min(4096,stats.heavy),Math.ceil(stats.heavy/4096));
+        if(!advance){
+          if(!selected){
+            pass.setPipeline(recount);pass.setBindGroup(0,countGroups[side]);dispatch(pass);
+          }
+        }else{
+          if(fieldPass){
+            pass.setPipeline(fieldPass);pass.setBindGroup(0,fieldGroups[side]);pass.dispatchWorkgroups(6,6);
+          }
+          pass.setPipeline(step);pass.setBindGroup(0,groups[side]);dispatch(pass);
+          if(hub){
+            pass.setPipeline(hub);pass.setBindGroup(0,big[side]);
+            pass.dispatchWorkgroups(Math.min(4096,stats.heavy),Math.ceil(stats.heavy/4096));
+          }
         }
         pass.end();
+        if(!paintFrame){queue.submit([enc.finish()]);frame++;return}
         const paint=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[1,1,1,1]}]});
-        const nodes=()=>{paint.setPipeline(fill);paint.setBindGroup(0,pixels);paint.draw(3)};
-        if(!monochrome)nodes();
-        if(stats.displayEdges){
-          paint.setPipeline(draw);paint.setBindGroup(0,branches[side]);paint.draw(stats.displayEdges*2);
+        if(selected){
+          if(selected.edgeCount){
+            paint.setPipeline(links);paint.setBindGroup(0,selected.lines[side]);paint.draw(selected.edgeCount*2);
+          }
+          paint.setPipeline(points);paint.setBindGroup(0,selected.dots[side]);paint.draw(4,selected.nodes.length);
+        }else{
+          const nodes=()=>{paint.setPipeline(fill);paint.setBindGroup(0,pixels);paint.draw(3)};
+          if(!monochrome)nodes();
+          if(stats.displayEdges){
+            paint.setPipeline(draw);paint.setBindGroup(0,branches[side]);paint.draw(stats.displayEdges*2);
+          }
+          if(monochrome)nodes();
         }
-        if(monochrome)nodes();
-        paint.end();queue.submit([enc.finish()]);frame++;
+        paint.end();queue.submit([enc.finish()]);if(advance)frame++;
       }
       async function read(buffer,size){
         const staging=alloc(size,B.COPY_DST|B.MAP_READ);
@@ -1959,9 +2046,9 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         if(failure)throw failure;
         return {frame,mass:mass.reduce((x,y)=>x+y,0),incidences:counts.reduce((x,y)=>x+y,0),occupied,peak,moved,border};
       }
-      async function paced(cb){
+      async function paced(cb,paintFrame=true){
         await pending;
-        tick();
+        tick(false,true,paintFrame);
         pending=tail;
         tail=queue.onSubmittedWorkDone();
         if(cb)tail.then(cb);
@@ -1977,7 +2064,9 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         }
         return out;
       }
-      return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
+      return {camera,tick,audit,frame:paced,step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
+        neighborhoods:detail.map(p=>({root:p.root,nodes:p.nodes.length,edges:p.edgeCount})),
+        done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
         info:{...stats,w,h,monochrome,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
     }catch(e){device.destroy();throw e}
   }

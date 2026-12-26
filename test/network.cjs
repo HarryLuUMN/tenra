@@ -40,9 +40,31 @@ verifyPermutation(9871,networkFixture(9871,'random'));
 verifyPermutation(40001,networkFixture(40001));
 console.log('Reordered CSR rows, hubs and sampled links map back to their input IDs');
 const {networkDemoOptions}=window.Tenra;
-assert.deepEqual(networkDemoOptions,{consume:true,monochrome:true,opacity:0.16});
+assert.deepEqual(networkDemoOptions,{consume:true,monochrome:true,opacity:0.16,neighborhoods:8});
 const fs=require('node:fs');
 const page=fs.readFileSync(require.resolve('../network.html'),'utf8');
 assert.ok(page.includes('Tenra.networkGPU(canvas,N,edges,Tenra.networkDemoOptions)'));
 assert.ok(!page.includes('hubStyle'));
 console.log('Network demo uses standard physics and initialization for every input');
+for(const reorder of [false,true]){
+  for(const [n,edges] of [[9871,networkFixture(9871,'hubs')],[10,new Uint32Array([1,2,2,1,2,2,2,3,8,9])],[5,new Uint32Array(0)]]){
+    const {samples,order}=indexGraph(n,edges,32768,reorder,8);
+    assert.equal(samples.length,8);
+    for(const {root,nodes,links} of samples){
+      const orig=v=>order?order[v]:v;
+      const ids=new Set(nodes.map(orig));
+      assert.equal(ids.size,nodes.length);
+      assert.ok(ids.size<=64&&ids.size>0&&ids.has(root));
+      const key=(a,b)=>Math.min(a,b)+','+Math.max(a,b);
+      const real=new Set(),shown=new Set();
+      for(let k=0;k<edges.length;k+=2){
+        const a=edges[k],b=edges[k+1];
+        if(a!==b&&ids.has(a)&&ids.has(b))real.add(key(a,b));
+      }
+      for(let k=0;k<links.length;k+=2)shown.add(key(orig(links[k]),orig(links[k+1])));
+      assert.equal(shown.size,links.length/2);
+      assert.deepEqual(shown,real);
+    }
+  }
+}
+console.log('Every neighborhood shows exactly the unique internal non-loop pairs');

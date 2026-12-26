@@ -1974,7 +1974,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const bad=await device.popErrorScope(),oom=await device.popErrorScope();
       if(bad||oom)throw bad||oom;
       await queue.onSubmittedWorkDone();
-      let frame=0,pending;
+      let frame=0,pending,tail;
       const camera=new Float32Array([0,0,Math.min(w,h)*.48,0,0,0,0,0,rest,rate,damping,opacity]);
       function tick(audit=false){
         if(failure)throw failure;
@@ -2044,7 +2044,11 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         return {frame,mass:mass.reduce((x,y)=>x+y,0),incidences:counts.reduce((x,y)=>x+y,0),occupied,peak,moved,border};
       }
       async function paced(cb){
-        await pending;tick();pending=queue.onSubmittedWorkDone();if(cb)pending.then(cb);
+        await pending;
+        tick();
+        pending=tail;
+        tail=queue.onSubmittedWorkDone();
+        if(cb)tail.then(cb);
       }
       async function positionsAt(count){
         if(!Number.isInteger(count)||count<1||count>n)throw RangeError('Invalid sample size');
@@ -2058,7 +2062,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         return out;
       }
       return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
-        info:{...stats,w,h,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
+        info:{...stats,w,h,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
     }catch(e){device.destroy();throw e}
   }
   Tenra.indexGraph=indexGraph;

@@ -4,7 +4,36 @@
 
 **Apple M4 Pro, 24 GiB, Edge 159, WebGPU Metal 3, 1200 × 800.** The older tree implementation at b11493e derives parents and children from IDs. Here, three configurations cover two explicit undirected edge lists. All link incidences enter each spring step. Physical display refresh is not measured.
 
-## Current monochrome demo
+## Neighborhood inspection
+
+[Viewer](../../network.html) · [Raw timings](detail.json) · [Rendering revision](https://github.com/HarryLuUMN/tenra/commit/0e1031c)
+
+The viewer runs 64 steps during loading and opens paused on one of eight connected samples. Each comes from a breadth-first traversal of the actual adjacency, adding up to three unseen neighbors per vertex until reaching 64 vertices or exhausting that component. The roots are endpoints of evenly spaced sampled links. These neighborhoods illustrate local structure. They need not represent the degree distribution of the graph. All distinct internal non-loop pairs are drawn once. Overlapping vertices can still coincide. Parallel edges and loops remain in the full solver.
+
+```js
+const view = await Tenra.networkGPU(canvas, n, edges, {monochrome:true, neighborhoods:8})
+for (let i=0; i<64; i++) await view.step()
+view.select(0)
+await view.fit()
+view.redraw()
+```
+
+Use `view.select(null)` followed by `await view.fit()` and `view.redraw()` for the full density overview. These operations preserve the state. The viewer can resume with `await view.frame()` on animation callbacks. The real-time layout still processes the full graph while the detail view draws just the chosen vertices and links. The camera stays fixed until manually adjusted. Use **居中** to refit if nodes move out of view.
+
+### Full simulation with local drawing
+
+Run `http://127.0.0.1:8000/benchmarks/network/run.html?kind=hubs&detail&frames=120&runs=3` using the server instructions below. The first sample at vertex 6,251,525 has 64 vertices and 70 distinct internal links. Each scene uses the existing benchmark's camera and timing sequence from the first step for comparison. The interactive page fits the camera to the sample after 64 steps. The harness keeps the original world framing and uses the scene label `overview` for a fixed camera. Every timed scene here draws the local sample.
+
+| Graph | Scene | Median updates/s | Pooled updates/s | Min window | p95 ms | Max ms |
+|---|---|---:|---:|---:|---:|---:|
+| local | overview | 38.43 | 38.63 | 38.08 | 32.1 | 80.4 |
+| local | camera | 35.01 | 34.59 | 32.27 | 38.5 | 210.8 |
+| local | force | 38.62 | 36.59 | 32.79 | 36.6 | 124.5 |
+| local | all | 38.08 | 36.53 | 32.27 | 36.3 | 210.8 |
+
+All ten coverage audits matched the archived full-network hubs run. They count all 100M nodes in the offscreen histogram and 400M adjacency incidences. The maximum completion gap in this run was 210.8 ms. The small reference tests also verify that paused redraws of both views leave every coordinate and the step count unchanged.
+
+## Previous monochrome overview
 
 [Raw measurements](monochrome.json) · [Viewer source](../../network.template.html) · [Tested revision](https://github.com/HarryLuUMN/tenra/commit/0f1c197)
 
@@ -104,7 +133,7 @@ From the Tenra root, run `python3 -m http.server 8000 --bind 127.0.0.1`. Open ea
 
 The third address runs the current monochrome viewer configuration. To reproduce the original grouped two-frame demo, use the harness at [bd54f5b](https://github.com/HarryLuUMN/tenra/tree/bd54f5b/benchmarks/network).
 
-Run `python3 benchmarks/network/verify.py` to recompute the tables in chronological order. The script checks eight records, 8,640 timed updates and 80 audit summaries across both queue settings and both monochrome runs. The raw JSON contains all completion timestamps. The test can detect timing outliers and missed coverage. It does not measure physical display refresh or layout quality.
+Run `python3 benchmarks/network/verify.py` to recompute the tables in chronological order. The script checks nine records, 9,720 timed updates and 90 audit summaries across both queue settings and both monochrome runs. The raw JSON contains all completion timestamps. The test can detect timing outliers and missed coverage. It does not measure physical display refresh or layout quality.
 
 ## API
 

@@ -64,7 +64,7 @@
     return {offsets,ids,hubs,lines,order,stats:{n,m,heavy,isolates,maxDegree,displayEdges:k,reorder}};
   }
 
-  async function prepare(n,edges,budget,reorder){
+  async function prepare(n,edges,budget,reorder,consume){
     if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder);
     const body='const threshold='+threshold+';'+indexGraph.toString()+`
       onmessage=({data})=>{
@@ -79,12 +79,12 @@
       return await new Promise((resolve,reject)=>{
         worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
         worker.onerror=e=>reject(Error(e.message));
-        worker.postMessage([n,edges,budget,reorder]);
+        worker.postMessage([n,edges,budget,reorder],consume?[edges.buffer]:[]);
       });
     }finally{worker.terminate();URL.revokeObjectURL(url)}
   }
 
-  function kernel(n,w,h,heavy,charge) {
+  function kernel(n,w,h,heavy,charge,seedBlock) {
     return `
 const N=${n}u;
 const W=${w}u;
@@ -127,7 +127,14 @@ fn seed(@builtin(global_invocation_id) g:vec3u){
   let i=g.x+1048576u*g.y;
   if(i>=N){return;}
   let a=rand(2u*i)*6.2831853;
-  dst[i]=pack2x16snorm(0.92*sqrt(rand(2u*i+1u))*vec2f(cos(a),sin(a)));
+  var p=0.92*sqrt(rand(2u*i+1u))*vec2f(cos(a),sin(a));
+  if(${seedBlock}u>0u){
+    let g=i/max(1u,${seedBlock}u);
+    let angle=rand(g+N)*6.2831853;
+    let center=0.74*sqrt(rand(g+2u*N))*vec2f(cos(angle),sin(angle));
+    p=p*0.055+center;
+  }
+  dst[i]=pack2x16snorm(p);
 }
 fn screen(p:vec2f)->vec2f {
   return (p-cam.view.xy)*cam.view.z+vec2f(f32(W),f32(H))*0.5;
@@ -207,7 +214,8 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   }
   async function networkGPU(canvas,n,edges,opt={}) {
     const w=canvas.width,h=canvas.height;
-    const {positions,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018}=opt;
+    const {positions,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
+    if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>100000000)throw RangeError('Invalid seed block');
     if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
     if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
     const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
@@ -216,7 +224,13 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
     const keys=['maxBufferSize','maxStorageBufferBindingSize'];
     if(keys.some(k=>adapter.limits[k]<limit))throw Error('WebGPU needs '+limit+' bytes per storage binding');
     const begin=performance.now();
-    let graph=await prepare(n,edges,edgeBudget,!!opt.reorder);
+    let long=0,samples=0;
+    for(let j=0;j<edges.length;j+=2*Math.max(1,Math.floor(edges.length/8192))){
+      if(Math.abs(edges[j]-edges[j+1])>65536)long++;
+      samples++;
+    }
+    const reorder=opt.reorder??(n>=1000000 && long>.25*samples);
+    let graph=await prepare(n,edges,edgeBudget,reorder,opt.consume===true);
     const order=graph.order;
     const stats={...graph.stats,indexMs:performance.now()-begin};
     const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
@@ -240,7 +254,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const rows=upload(graph.offsets),cols=upload(graph.ids),hubs=upload(graph.hubs),lines=upload(graph.lines);
       graph=null;
       const state=[alloc(n*4),alloc(n*4)],bins=alloc(w*h*4),visits=alloc(262144),params=alloc(48,B.UNIFORM|B.COPY_DST);
-      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge)});
+      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge,seedBlock)});
       const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
       if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
       const compute=entryPoint=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}});
@@ -371,7 +385,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         return out;
       }
       return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
-        info:{...stats,w,h,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge}};
+        info:{...stats,w,h,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
     }catch(e){device.destroy();throw e}
   }
   Tenra.indexGraph=indexGraph;

@@ -4,9 +4,20 @@
     if(!Number.isInteger(n)||n<1024||n>100000000)throw RangeError('Expected 1024 to 100M nodes');
     let state=seed;
     const rand=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296};
-    const m=kind==='random'?n:n+Math.floor(n/4);
+    const m=kind==='hubs'?2*n:kind==='random'?n:n+Math.floor(n/4);
     const edges=new Uint32Array(m*2);
-    if(kind==='random'){
+    if(kind==='hubs'){
+      for(let i=0;i<n;i++){
+        const base=i-i%4096;
+        const span=Math.min(4096,n-base);
+        const parent=(i===base)?(i+n-1)%n:base+Math.floor(rand()*(i-base));
+        const r=rand(),u=rand(),region=i-i%262144;
+        const v=r<.003?Math.floor(u*n):r<.07?region+Math.floor(u*Math.min(262144,n-region)):
+          base+Math.floor(u*u*u*u*span);
+        edges[4*i]=i;edges[4*i+1]=parent;
+        edges[4*i+2]=i;edges[4*i+3]=v===i?(i+1)%n:v;
+      }
+    }else if(kind==='random'){
       for(let i=0;i<edges.length;i++)edges[i]=Math.floor(rand()*n);
     }else{
       for(let i=0;i<n;i++){edges[2*i]=i;edges[2*i+1]=(i+1)%n}

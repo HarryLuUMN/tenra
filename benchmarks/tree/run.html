@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tenra · 100M validation</title>
+<style>body{margin:0;background:#030712;color:white}canvas{width:min(100vw,1200px);display:block}pre{white-space:pre-wrap}</style>
+<pre>Initializing</pre>
+<canvas width="1200" height="800"></canvas>
+<script src="../../tenra.js"></script>
+<script src="../../assets/tree.js"></script>
+<script type="module">
+const args=new URLSearchParams(location.search);
+const n=Number(args.get('n')||100000000), frames=Number(args.get('frames')||36);
+const status=document.querySelector('pre'),paint=s=>status.textContent=s;
+const next=()=>new Promise(requestAnimationFrame);
+const start=performance.now();
+let tree;
+try {
+  tree=await Tenra.treeGPU(document.querySelector('canvas'),n);
+  const data={...tree.info,ua:navigator.userAgent,init:performance.now()-start,frames};
+  paint('Checking density');
+  tree.tick();
+  data.first=await tree.audit();
+  const cam=tree.camera;
+  if(data.first.mass!==n)throw Error(JSON.stringify(data.first));
+  data.trials=[];
+  for(let r=0;r<Number(args.get('runs')||1);r++){
+    for(const pan of [false,true]){
+      paint('Measuring '+(pan?'pan':'fit'));
+      for(let i=0;i<10;i++){await next();tree.tick()}
+      await tree.done();
+      const times=[],begin=performance.now();
+      for(let i=0;i<frames;i++){
+        await next();
+        if(document.hidden)throw Error('Test hidden');
+        if(pan){cam[0]=0.08*Math.sin(i*.04);cam[2]=525+400*Math.sin(Math.PI*i/frames)**2}
+        tree.tick();
+        times.push(performance.now()-begin);
+      }
+      await tree.done();
+      const elapsed=performance.now()-begin;
+      data.trials.push({pan,times,elapsed,fps:frames*1000/elapsed});
+      cam[0]=0;cam[2]=525;
+    }
+  }
+  tree.tick();
+  data.last=await tree.audit();
+  if(data.last.mass!==n)throw Error(JSON.stringify(data.last));
+  if(args.has('record'))await fetch('/record',{method:'POST',body:JSON.stringify(data)});
+  paint('Finished '+JSON.stringify([data.first,data.last,data.trials.map(x=>x.fps)]));
+}catch(e){paint('Failed '+e.message)}
+finally{tree?.destroy()}
+</script>

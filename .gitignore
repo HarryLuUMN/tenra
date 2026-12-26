@@ -5,3 +5,5 @@ node_modules/
 /pair-star.html
 
 __pycache__/
+
+/examples/tree-preview.html

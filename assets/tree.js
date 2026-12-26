@@ -1,0 +1,215 @@
+(function(Tenra) {
+  'use strict';
+
+  function source(n,w,h) {
+    return `
+const N = ${n}u;
+const W = ${w}u;
+const H = ${h}u;
+struct Camera { view:vec4f, brush:vec4f }
+@group(0) @binding(0) var<storage,read> src: array<vec2f>;
+@group(0) @binding(1) var<storage,read_write> dst: array<vec2f>;
+@group(0) @binding(2) var<storage,read_write> bins: array<atomic<u32>>;
+@group(0) @binding(3) var<uniform> camera: Camera;
+@group(0) @binding(4) var<uniform> level: vec4u;
+
+fn random(id: u32) -> f32 {
+  var v = id * 747796405u + 2891336453u;
+  v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
+  return f32((v >> 22u) ^ v) * 2.32830644e-10;
+}
+
+@compute @workgroup_size(256)
+fn seed(@builtin(global_invocation_id) g:vec3u) {
+  let j = g.x + g.y * 1048576u;
+  if (j >= level.y) { return; }
+  let i = j + level.x;
+  if (i == 0u) { dst[0] = vec2f(0.0); return; }
+  let parent = (i-1u) >> 1u;
+  let p = dst[parent];
+  var dir = vec2f(0.0,1.0);
+  if (parent > 0u) { dir = normalize(p - dst[(parent-1u)>>1u]); }
+  let signSide = select(-1.,1.,(i&1u)==0u);
+  let a = select(0.61 + 0.68 * random(i),1.5707963,parent==0u) * signSide;
+  let len = 0.49 * exp2(-0.55 * f32(level.z)) * (0.85 + 0.3 * random(i+N));
+  let delta = dir*cos(a) + vec2f(-dir.y,dir.x)*sin(a);
+  dst[i] = p + len * delta;
+}
+
+fn spring(d:vec2f, rest:f32) -> vec2f {
+  return d * (1.0 - rest * inverseSqrt(max(dot(d,d),1e-18)));
+}
+fn screen(p:vec2f) -> vec2f {
+  return (p-camera.view.xy)*camera.view.z + vec2f(f32(W),f32(H))*0.5;
+}
+@compute @workgroup_size(256)
+fn update(@builtin(global_invocation_id) g:vec3u) {
+  let i = g.x + g.y * 1048576u;
+  if (i >= N) { return; }
+  let p = src[i];
+  let r = 0.45 * exp2(-0.55 * f32(firstLeadingBit(i+1u)));
+  var f = vec2f(0.);
+  if (i > 0u) {
+    f = spring(src[(i-1u)>>1u] - p,r);
+    let sibling = ((i-1u)^1u)+1u;
+    if (sibling < N) {
+      let d = p - src[sibling];
+      f += d * max(0., 1.65*r*inverseSqrt(max(dot(d,d),1e-18))-1.) * 0.4;
+    }
+  }
+  let child = 2u*i+1u;
+  if (child < N) { f += spring(src[child] - p,r*0.6830201); }
+  if (child+1u < N) { f += spring(src[child+1u] - p,r*0.6830201); }
+  if (camera.brush.w != 0.) {
+    let d = p-camera.brush.xy;
+    f += d * max(0., 1.-dot(d,d)*camera.brush.z) * camera.brush.w;
+  }
+  let q = p + (p-dst[i])*0.87 + f*0.16;
+  dst[i] = q;
+  let pixel = vec2u(screen(q));
+  if (all(screen(q)>=vec2f(0.)) && pixel.x<W && pixel.y<H) {
+    atomicAdd(&bins[pixel.y*W+pixel.x],1u);
+  }
+}
+
+@vertex fn full(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
+  return vec4f(select(-1.,3.,i==1u),select(-1.,3.,i==2u),0.,1.);
+}
+@group(0) @binding(5) var<storage,read> image:array<u32>;
+@fragment fn color(@builtin(position) xy:vec4f) -> @location(0) vec4f {
+  let mass = f32(image[u32(xy.y)*W+u32(xy.x)]);
+  let t = log2(1.+mass);
+  let cold = vec3f(0.013,0.026,0.071);
+  let blue = vec3f(0.096,0.31,0.76);
+  let mint = vec3f(0.13,0.85,0.88);
+  let snow = vec3f(1.,0.96,0.81);
+  let a = mix(cold,blue,smoothstep(0.,5.,t));
+  let b = mix(a,mint,smoothstep(4.,10.,t));
+  return vec4f(mix(b,snow,smoothstep(9.,14.,t)),1.);
+}
+@vertex fn branch(@builtin(vertex_index) i:u32) -> @builtin(position) vec4f {
+  let child = (i>>1u)+1u;
+  let j = select(child,(child-1u)>>1u,(i&1u)==1u);
+  let p = screen(src[j])/vec2f(f32(W),f32(H));
+  return vec4f(p*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
+}
+@fragment fn line() -> @location(0) vec4f {return vec4f(0.21,0.54,0.86,0.55);}
+`;
+  }
+
+  async function treeGPU(canvas,n) {
+    if (!Number.isSafeInteger(n) || n < 2 || n > 100000000) throw RangeError('Expected 2 to 100,000,000 vertices');
+    const w=canvas.width,h=canvas.height;
+    const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
+    if (!adapter) throw Error('WebGPU unavailable');
+    const limit=Math.max(8*n,4*w*h);
+    const keys=['maxBufferSize','maxStorageBufferBindingSize'];
+    if(keys.some(k=>adapter.limits[k]<limit)) throw Error('WebGPU needs '+limit+' bytes per position buffer');
+    const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
+    const queue=device.queue;
+    let failure;
+    device.onuncapturederror=e=>{failure=e.error};
+    device.lost.then(e=>{failure=Error(e.message||'GPU device lost')});
+    try {
+      device.pushErrorScope('out-of-memory');
+      device.pushErrorScope('validation');
+      const ctx=canvas.getContext('webgpu');
+      const format=navigator.gpu.getPreferredCanvasFormat();
+      ctx.configure({device,format,alphaMode:'opaque'});
+      const B=GPUBufferUsage;
+      const alloc=(size,usage=B.STORAGE|B.COPY_SRC|B.COPY_DST)=>device.createBuffer({size,usage});
+      const uniform=size=>alloc(size,B.UNIFORM|B.COPY_DST);
+      const state=[alloc(n*8),alloc(n*8)],bins=alloc(w*h*4),params=uniform(32);
+      const module=device.createShaderModule({code:source(n,w,h)});
+      const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
+      if(errors.length) throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
+      const compute=entryPoint=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}});
+      const render=(vert,frag,topology,blend)=>device.createRenderPipelineAsync({
+        layout:'auto',vertex:{module,entryPoint:vert},primitive:{topology},
+        fragment:{module,entryPoint:frag,targets:[{format,blend}]}
+      });
+      const [seed,step,fill,lines]=await Promise.all([compute('seed'),compute('update'),
+        render('full','color','triangle-list'),render('branch','line','line-list',{
+          color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{}
+        })]);
+      const group=(pipe,map)=>device.createBindGroup({layout:pipe.getBindGroupLayout(0),
+        entries:Object.entries(map).map(([k,buffer])=>({binding:Number(k),resource:{buffer}}))});
+      const groups=state.map((s,i)=>group(step,{0:s,1:state[1-i],2:bins,3:params}));
+      const branches=state.map(s=>group(lines,{0:s,3:params}));
+      const pixels=group(fill,{5:bins});
+      function dispatch(pass,count){
+        pass.dispatchWorkgroups(Math.min(4096,Math.ceil(count/256)),Math.ceil(count/1048576));
+      }
+      const enc=device.createCommandEncoder();
+      const pass=enc.beginComputePass();
+      pass.setPipeline(seed);
+      for(let l=0,first=0;first<n;l++,first=2**l-1){
+        const count=Math.min(n-first,2**l),level=uniform(16);
+        queue.writeBuffer(level,0,new Uint32Array([first,count,l,0]));
+        pass.setBindGroup(0,group(seed,{1:state[0],4:level}));
+        dispatch(pass,count);
+      }
+      pass.end();
+      enc.copyBufferToBuffer(state[0],0,state[1],0,n*8);
+      queue.submit([enc.finish()]);
+      const bad=await device.popErrorScope(),oom=await device.popErrorScope();
+      if(bad||oom)throw bad||oom;
+      await queue.onSubmittedWorkDone();
+      let frame=0,edges=0;
+      const camera=new Float32Array([0,0,Math.min(w*0.4375,h*0.65625),0,0,0,0,0]);
+      function tick(){
+        if(failure)throw failure;
+        const enc=device.createCommandEncoder();
+        queue.writeBuffer(params,0,camera);
+        enc.clearBuffer(bins);
+        const pass=enc.beginComputePass();
+        pass.setPipeline(step);
+        pass.setBindGroup(0,groups[frame%2]);
+        dispatch(pass,n);
+        pass.end();
+        frame++;
+        const paint=enc.beginRenderPass({colorAttachments:[{
+          view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]
+        }]});
+        paint.setPipeline(fill);
+        paint.setBindGroup(0,pixels);
+        paint.draw(3);
+        edges=Math.min(n-1,Math.floor(32768*Math.max(1,camera[2]/h)**1.5),2000000);
+        paint.setPipeline(lines);
+        paint.setBindGroup(0,branches[frame%2]);
+        paint.draw(edges*2);
+        paint.end();
+        queue.submit([enc.finish()]);
+      }
+      async function read(buffer,offset,size){
+        const staging=alloc(size,B.COPY_DST|B.MAP_READ);
+        const enc=device.createCommandEncoder();
+        enc.copyBufferToBuffer(buffer,offset,staging,0,size);
+        queue.submit([enc.finish()]);
+        await staging.mapAsync(GPUMapMode.READ);
+        const out=staging.getMappedRange().slice(0);
+        staging.unmap();staging.destroy();
+        return out;
+      }
+      async function audit(){
+        const pixels=new Uint32Array(await read(bins,0,4*w*h));
+        let mass=0,occupied=0,peak=0;
+        for(const p of pixels){mass+=p;if(p)occupied++;peak=Math.max(peak,p)}
+        const samples=[];
+        for(const start of [0,Math.floor(n/2)-1,n-1]){
+          const count=Math.min(2048,n-start);
+          const points=await Promise.all(state.map(async s=>new Float32Array(await read(s,start*8,count*8))));
+          const a=points[frame%2],b=points[1-frame%2];
+          let changed=0;
+          for(let i=0;i<count;i++)if(a[i*2]!==b[i*2]||a[2*i+1]!==b[2*i+1])changed++;
+          samples.push({start,count,changed,finite:points.every(p=>p.every(Number.isFinite)),xy:[a[0],a[1]]});
+        }
+        if(failure)throw failure;
+        return {frame,mass,occupied,peak,edges,samples};
+      }
+      return {camera,tick,audit,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
+        info:{vendor:adapter.info.vendor,arch:adapter.info.architecture,n,w,h}};
+    } catch(e){device.destroy();throw e}
+  }
+  Tenra.treeGPU=treeGPU;
+})(window.Tenra);

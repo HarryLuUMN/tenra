@@ -53,8 +53,7 @@ fn integrate(i:u32,p:vec2f,r:f32,f0:vec2f) -> vec2f {
   }
   return p + (p-dst[i])*0.87 + f*0.16;
 }
-fn pixel(p:vec2f) -> u32 {
-  let xy = vec2i(floor(screen(p)));
+fn pixel(xy:vec2i) -> u32 {
   let hit = u32(xy.y)<H && u32(xy.x)<W;
   return select(W*H,u32(xy.y)*W+u32(xy.x),hit);
 }
@@ -64,10 +63,11 @@ fn update(@builtin(global_invocation_id) g:vec3u) {
   let i = parent*2u+1u;
   if (i>=N) { return; }
   let center = src[parent];
+  let origin = vec2i(floor(screen(center)));
   if (parent==0u) {
     let root = integrate(0u,center,0.45,vec2f(0.));
     dst[0]=root;
-    let at=pixel(root);
+    let at=pixel(origin);
     if(at<W*H){atomicAdd(&bins[at],1u);}
   }
   let r = 0.45 * exp2(-0.55 * f32(firstLeadingBit(i+1u)));
@@ -77,12 +77,16 @@ fn update(@builtin(global_invocation_id) g:vec3u) {
   let repel = d * max(0., 1.65*r*inverseSqrt(max(dot(d,d),1e-18))-1.) * 0.4;
   let q = integrate(i,a,r,spring(center-a,r)+repel);
   dst[i] = q;
-  let x = pixel(q);
+  let pa = vec2i(floor(screen(a)));
+  let x = pixel(pa);
+  if (camera.view.w>0.) { stroke(origin,pa); }
   var y = W*H;
   if (i+1u<N) {
     let z = integrate(i+1u,b,r,spring(center-b,r)-repel);
     dst[i+1u] = z;
-    y = pixel(z);
+    let pb = vec2i(floor(screen(b)));
+    y = pixel(pb);
+    if (camera.view.w>0.) { stroke(origin,pb); }
   }
   if(x<W*H){atomicAdd(&bins[x],select(1u,2u,x==y));}
   if(y<W*H && x!=y){atomicAdd(&bins[y],1u);}
@@ -106,15 +110,6 @@ fn stroke(a:vec2i,b:vec2i) {
     }
   }
 }
-@compute @workgroup_size(256)
-fn links(@builtin(global_invocation_id) g:vec3u) {
-  let parent=g.x+g.y*1048576u;
-  let i=parent*2u+1u;
-  if(i>=N){return;}
-  let p=vec2i(floor(screen(src[parent])));
-  stroke(p,vec2i(floor(screen(src[i]))));
-  if(i+1u<N){stroke(p,vec2i(floor(screen(src[i+1u]))));}
-}
 @group(0) @binding(7) var<storage,read> strokes:array<u32>;
 
 @vertex fn full(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
@@ -128,7 +123,7 @@ fn links(@builtin(global_invocation_id) g:vec3u) {
   let blue = vec3f(0.096,0.31,0.76);
   let mint = vec3f(0.13,0.85,0.88);
   let snow = vec3f(1.,0.96,0.81);
-  let a = mix(cold,blue,smoothstep(0.,5.,t));
+  let a = mix(cold,blue,select(0.,0.44+0.56*smoothstep(0.,5.,t),mass>0.));
   let b = mix(a,mint,smoothstep(4.,10.,t));
   let ink = f32(strokes[u32(xy.y)*W+u32(xy.x)]);
   let lineColor = mix(vec3f(0.16,0.45,0.78),mint,min(1.,ink*0.12));
@@ -176,15 +171,14 @@ fn links(@builtin(global_invocation_id) g:vec3u) {
         layout:'auto',vertex:{module,entryPoint:vert},primitive:{topology},
         fragment:{module,entryPoint:frag,targets:[{format,blend}]}
       });
-      const [seed,step,links,fill,lines]=await Promise.all([compute('seed'),compute('update'),compute('links'),
+      const [seed,step,fill,lines]=await Promise.all([compute('seed'),compute('update'),
         render('full','color','triangle-list'),render('branch','line','line-list',{
           color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{}
         })]);
       const group=(pipe,map)=>device.createBindGroup({layout:pipe.getBindGroupLayout(0),
         entries:Object.entries(map).map(([k,buffer])=>({binding:Number(k),resource:{buffer}}))});
-      const groups=state.map((s,i)=>group(step,{0:s,1:state[1-i],2:bins,3:params}));
+      const groups=state.map((s,i)=>group(step,{0:s,1:state[1-i],2:bins,3:params,6:spans}));
       const branches=state.map(s=>group(lines,{0:s,3:params}));
-      const linksFor=state.map(s=>group(links,{0:s,3:params,6:spans}));
       const pixels=group(fill,{5:bins,7:spans});
       function dispatch(pass,count){
         pass.dispatchWorkgroups(Math.min(4096,Math.ceil(count/256)),Math.ceil(count/1048576));
@@ -209,22 +203,16 @@ fn links(@builtin(global_invocation_id) g:vec3u) {
       function tick(){
         if(failure)throw failure;
         const enc=device.createCommandEncoder();
+        camera[3]=Number(fullEdges);
         queue.writeBuffer(params,0,camera);
         enc.clearBuffer(bins);
+        enc.clearBuffer(spans);
         const pass=enc.beginComputePass();
         pass.setPipeline(step);
         pass.setBindGroup(0,groups[frame%2]);
         dispatch(pass,Math.floor(n/2));
         pass.end();
         frame++;
-        if(fullEdges){
-          enc.clearBuffer(spans);
-          const trace=enc.beginComputePass();
-          trace.setPipeline(links);
-          trace.setBindGroup(0,linksFor[frame%2]);
-          dispatch(trace,Math.floor(n/2));
-          trace.end();
-        }
         const paint=enc.beginRenderPass({colorAttachments:[{
           view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]
         }]});
@@ -235,7 +223,7 @@ fn links(@builtin(global_invocation_id) g:vec3u) {
         else{
           edges=Math.min(n-1,Math.floor(32768*Math.max(1,camera[2]/h)**1.5),2000000);
           paint.setPipeline(lines);
-          paint.setBindGroup(0,branches[frame%2]);
+          paint.setBindGroup(0,branches[1-frame%2]);
           paint.draw(edges*2);
         }
         paint.end();
@@ -267,7 +255,7 @@ fn links(@builtin(global_invocation_id) g:vec3u) {
           samples.push({start,count,changed,finite:points.every(p=>p.every(Number.isFinite)),xy:[a[0],a[1]]});
         }
         if(failure)throw failure;
-        return {frame,mass,occupied,peak,edges,interior,samples};
+        return {frame,displayedStep:frame-1,mass,occupied,peak,edges,interior,samples};
       }
       return {camera,tick,audit,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
         info:{vendor:adapter.info.vendor,arch:adapter.info.architecture,n,w,h,fullEdges}};

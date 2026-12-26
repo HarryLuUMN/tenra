@@ -15,3 +15,7 @@ From the repository root, serve with `python3 -m http.server 8000 --bind 127.0.0
 ## Full edge raster
 
 The default now also tests every projected parent-child segment. The two endpoints are already plotted as nodes. A second compute pass fills the interior pixels along the dominant axis, clipping to the viewport. A link shorter than a pixel typically has no separate interior. The interior count includes overlapping writes and is separate from node mass. Use `{fullEdges:false}` or the harness query `?lod` for the earlier upper-level line mode. See edges.json for the full-edge smoke run on the same device and workload as siblings.json.
+
+## Fused update
+
+The fused variant (fused.json) eliminates the second compute pass. It draws nodes and links from the same input snapshot while writing the next snapshot. The first displayed frame is the initial condition, then each camera frame displays the previous completed iteration. Sampled positions are from the freshly computed iteration. The separate-pass comparison at 1a1811b draws the newly computed iteration instead.

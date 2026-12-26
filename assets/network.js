@@ -84,7 +84,7 @@
     }finally{worker.terminate();URL.revokeObjectURL(url)}
   }
 
-  function kernel(n,w,h,heavy) {
+  function kernel(n,w,h,heavy,charge) {
     return `
 const N=${n}u;
 const W=${w}u;
@@ -100,6 +100,22 @@ struct Camera { view:vec4f, brush:vec4f, force:vec4f }
 @group(0) @binding(7) var<storage,read_write> visits:array<atomic<u32>>;
 @group(0) @binding(8) var<storage,read> image:array<u32>;
 @group(0) @binding(9) var<storage,read> lines:array<u32>;
+
+@group(0) @binding(10) var forceImage:texture_storage_2d<rgba16float,write>;
+@group(0) @binding(11) var field:texture_2d<f32>;
+@group(0) @binding(12) var filterField:sampler;
+@compute @workgroup_size(8,8)
+fn chargeGrid(@builtin(global_invocation_id) g:vec3u){
+  let x=(vec2f(g.xy)+0.5)/24.-1.;
+  var f=vec2f(0.);
+  const K=min(N,4096u);
+  for(var j=0u;j<K;j++){
+    let id=j*(N/K)+(j*(N%K))/K;
+    let delta=x-unpack2x16snorm(src[id]);
+    f+=delta/(dot(delta,delta)+0.0025);
+  }
+  textureStore(forceImage,vec2i(g.xy),vec4f(f/f32(K)-2.8*x,0.,0.));
+}
 
 fn rand(id:u32)->f32 {
   var x=id*747796405u+2891336453u;
@@ -123,6 +139,7 @@ fn spring(p:vec2f,j:u32)->vec2f {
 }
 fn integrate(i:u32,p:vec2f,f:vec2f,degree:u32){
   var a=f/f32(max(1u,degree));
+  ${charge?'a+=f32('+charge+')*textureSampleLevel(field,filterField,0.5*p+0.5,0.).xy;':''}
   if(cam.brush.w!=0.){
     let d=p-cam.brush.xy;
     a+=d*max(0.,1.-dot(d,d)*cam.brush.z)*cam.brush.w;
@@ -144,7 +161,11 @@ fn update(@builtin(global_invocation_id) g:vec3u){
   if(hi-lo>${threshold}u){return;}
   let p=unpack2x16snorm(src[i]);
   var f=vec2f(0.);
-  for(var j=lo;j<hi;j++){f+=spring(p,j);}
+  if(lo<hi){f+=spring(p,lo);}
+  if(lo+1u<hi){f+=spring(p,lo+1u);}
+  if(lo+2u<hi){f+=spring(p,lo+2u);}
+  if(lo+3u<hi){f+=spring(p,lo+3u);}
+  for(var j=lo+4u;j<hi;j++){f+=spring(p,j);}
   integrate(i,p,f,hi-lo);
 }
 var<workgroup> partial:array<vec2f,256>;
@@ -186,8 +207,8 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   }
   async function networkGPU(canvas,n,edges,opt={}) {
     const w=canvas.width,h=canvas.height;
-    const {positions,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035}=opt;
-    if(![rest,rate,damping,opacity].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
+    const {positions,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018}=opt;
+    if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
     if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
     const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
     if(!adapter)throw Error('WebGPU unavailable');
@@ -219,7 +240,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const rows=upload(graph.offsets),cols=upload(graph.ids),hubs=upload(graph.hubs),lines=upload(graph.lines);
       graph=null;
       const state=[alloc(n*4),alloc(n*4)],bins=alloc(w*h*4),visits=alloc(262144),params=alloc(48,B.UNIFORM|B.COPY_DST);
-      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy)});
+      const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge)});
       const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error');
       if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
       const compute=entryPoint=>device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint}});
@@ -228,8 +249,17 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       const [seed,step,hub,fill,draw]=await Promise.all([compute('seed'),compute('update'),stats.heavy?compute('hub'):null,
         render('full','color','triangle-list'),render('branch','line','line-list',{color:{srcFactor:'src-alpha',dstFactor:'one-minus-src-alpha'},alpha:{}})]);
       const group=(pipe,map)=>device.createBindGroup({layout:pipe.getBindGroupLayout(0),
-        entries:Object.entries(map).map(([k,buffer])=>({binding:Number(k),resource:{buffer}}))});
+        entries:Object.entries(map).map(([k,buffer])=>({binding:Number(k),resource:Number(k)>=10?buffer:{buffer}}))});
       const storage=state.map((s,i)=>({0:s,1:state[1-i],2:rows,3:cols,4:bins,5:params,7:visits}));
+      let fieldPass,fieldGroups;
+      if(charge){
+        const field=device.createTexture({size:[48,48],format:'rgba16float',
+          usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING}).createView();
+        const sampler=device.createSampler({magFilter:'linear',minFilter:'linear'});
+        fieldPass=await compute('chargeGrid');
+        fieldGroups=state.map(s=>group(fieldPass,{0:s,10:field}));
+        for(const config of storage)Object.assign(config,{11:field,12:sampler});
+      }
       const groups=storage.map(map=>group(step,map));
       const big=hub&&storage.map(map=>group(hub,{...map,6:hubs}));
       const branches=state.map(s=>group(draw,{0:s,5:params,9:lines}));
@@ -267,6 +297,9 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         enc.clearBuffer(bins);
         if(audit)enc.clearBuffer(visits);
         const pass=enc.beginComputePass();
+        if(fieldPass){
+          pass.setPipeline(fieldPass);pass.setBindGroup(0,fieldGroups[side]);pass.dispatchWorkgroups(6,6);
+        }
         pass.setPipeline(step);pass.setBindGroup(0,groups[side]);dispatch(pass);
         if(hub){
           pass.setPipeline(hub);pass.setBindGroup(0,big[side]);
@@ -338,7 +371,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         return out;
       }
       return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
-        info:{...stats,w,h,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity}};
+        info:{...stats,w,h,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge}};
     }catch(e){device.destroy();throw e}
   }
   Tenra.indexGraph=indexGraph;

@@ -27,7 +27,7 @@ async function reference(){
   }
   const errors=[];
   for(const reorder of [false,true]){
-    const test=await Tenra.networkGPU(document.createElement('canvas'),n,new Uint32Array(edges),{positions,reorder});
+    const test=await Tenra.networkGPU(document.createElement('canvas'),n,new Uint32Array(edges),{positions,reorder,charge:0});
     try{
       const check=await test.audit();
       const gpu=await test.positionsAt(n);
@@ -46,7 +46,7 @@ try {
   let edges=Tenra.networkFixture(n,kind,42);
   const generate=performance.now()-start;
   const budget=Number(args.get('budget')||32768);
-  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget,reorder:args.has('reorder')});
+  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget,reorder:args.has('reorder'),charge:Number(args.get('charge')||0.018)});
   edges=null;
   const data={referenceMaxErrors,kind,seed:42,generate,...network.info,ua:navigator.userAgent,init:performance.now()-start,frames};
   const cam=network.camera,fit=cam.slice();

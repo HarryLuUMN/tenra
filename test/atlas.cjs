@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const {createHash}=require('node:crypto');
-const html=fs.readFileSync('atlas.html','utf8');
+const html=fs.readFileSync('assets/templates/starweave.html','utf8');
 const source=html.split('<script>').pop().split('</script>')[0];
 new vm.Script(source);
 const mock={add(){},textContent:''};

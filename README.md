@@ -22,7 +22,7 @@
 
 [Download the comparison gallery](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/benchmarks/galaxy/Starweave-Gallery.html) and open the saved HTML in Edge or Chrome. Use the shared WASM layout to compare renderers or the end-to-end mode to compare live systems. [Gallery controls and measurements](benchmarks/galaxy/README.md)
 
-Open [starweave.html](starweave.html) from the extracted archive or save the raw HTML locally. The single file includes the renderer and a seeded synthetic network. It runs offline with WebGL 2 and floating-point color targets.
+Open [starweave.html](examples/starweave.html) from the extracted archive or save the raw HTML locally. The single file includes the renderer and a seeded synthetic network. It runs offline with WebGL 2 and floating-point color targets.
 
 Choose **Pulse** to send a wave through seven spiral communities. Drag a star to pull on its neighbors, hold Shift while dragging to pan, or scroll to zoom. Select a constellation name to fly in. **Orbit** starts a camera tour.
 
@@ -30,7 +30,7 @@ Each node has two outgoing links. A GPU pass integrates damped springs, a restor
 
 **Find limit** sweeps preset sizes up to four million nodes with motion, links, pan and zoom enabled. It chooses the largest tested tier averaging at least 55 FPS with a 95th percentile frame interval of at most 22 ms. Each tier runs for 3.2 seconds including 0.6 seconds of warmup. Timing uses browser animation callbacks and excludes graph construction and the final GPU state check. Keep the window visible. Results vary with device, window size and refresh rate.
 
-The default is **1,750,000 nodes and 3,500,000 links**. At 1788 × 1101 on an Apple M4 Pro in Edge 159, this tier averaged 65.8 and 68.7 FPS in two short sweeps. Its p95 frame interval was 25.0 and 17.6 ms respectively. The 1.5M tier passed both times. The 2M tier exceeded 22 ms in both runs. [Inspect all five tiers](benchmarks/compare/README.md#live-browser-sweep) or open `starweave.html#bench=1500000` to try it locally.
+The default is **1,750,000 nodes and 3,500,000 links**. At 1788 × 1101 on an Apple M4 Pro in Edge 159, this tier averaged 65.8 and 68.7 FPS in two short sweeps. Its p95 frame interval was 25.0 and 17.6 ms respectively. The 1.5M tier passed both times. The 2M tier exceeded 22 ms in both runs. [Inspect all five tiers](benchmarks/compare/README.md#live-browser-sweep) or open `examples/starweave.html#bench=1500000` to try it locally.
 
 ## Explore the demo
 
@@ -49,7 +49,7 @@ Extract the [ZIP archive](https://github.com/HarryLuUMN/tenra/archive/refs/heads
 
 ## Quick start
 
-[Download Tenra-Starter.zip](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/Tenra-Starter.zip), extract it and open [quickstart.html](quickstart.html) in your browser.
+[Download Tenra-Starter.zip](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/Tenra-Starter.zip), extract it and open [quickstart.html](examples/quickstart.html) in your browser.
 
 Copy [tenra.js](tenra.js) next to your HTML file. The script includes the WebAssembly kernels and runs without a package manager, CDN or build step.
 
@@ -150,9 +150,9 @@ Tenra grew out of [Tenra.jl](https://github.com/HarryLuUMN/tenra.jl) (formerly L
 
 ## 100 million nodes
 
-[Download tree.html](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/tree.html) and open the saved file in a WebGPU browser. The page runs locally with all code embedded. Drag to repel nodes, Shift-drag to pan, use the wheel to zoom, double-click to restore the camera and press Space to pause or resume continuous updates. Input can still advance a step when paused. The 1200 × 800 canvas scales to fit.
+[Download tree.html](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/examples/tree.html) and open the saved file in a WebGPU browser. The page runs locally with all code embedded. Drag to repel nodes, Shift-drag to pan, use the wheel to zoom, double-click to restore the camera and press Space to pause or resume continuous updates. Input can still advance a step when paused. The 1200 × 800 canvas scales to fit.
 
-This experimental solver uses the binary tree in [minimal.html](minimal.html) with `N = 100_000_000` and `M = N - 1`. There are 99,999,999 parent-child springs. Each step visits the whole tree and draws the current positions while computing the next ones. Pixel brightness encodes node density. All links are projected by default. The hardware needs WebGPU, two 800 MB position buffers and additional working memory. For arbitrary undirected edge lists, use the separate [network API](#general-networks-with-100-million-vertices).
+This experimental solver uses the binary tree in [minimal.html](examples/minimal.html) with `N = 100_000_000` and `M = N - 1`. There are 99,999,999 parent-child springs. Each step visits the whole tree and draws the current positions while computing the next ones. Pixel brightness encodes node density. All links are projected by default. The hardware needs WebGPU, two 800 MB position buffers and additional working memory. For arbitrary undirected edge lists, use the separate [network API](#general-networks-with-100-million-vertices).
 
 For a custom page, load [tenra.js](tenra.js) and [assets/tree.js](assets/tree.js) in that order, then call `const view = await Tenra.mountTree(container, 100_000_000)`. Give the container a size and call `view.close()` to release the device. [Measurements and methodology](benchmarks/tree/README.md) · [Notebook](examples/Tree.ipynb)
 

@@ -2,7 +2,7 @@
 
 Open Starweave-Gallery.html locally in Edge or Chrome. Select a ▶ card to run the embedded library or a ◫ card for image navigation. Drag to pan, wheel to zoom and double click to reset. Arrow keys switch implementations. The split view uses saved frames. Tenra supports Shift-drag picking. The menu includes separate 10K and 100K d3-force scenes. Simulation controls use backend-specific settings and the update counter is not a GPU benchmark. The saved PNGs remain available on machines without WebGPU.
 
-The gallery uses one initial frame at 1200 × 800. The generator in ../../atlas.html supplies coordinates and endpoints for each size. Small cases are regenerated. NetV requires merging reciprocal edges. The backends differ in opacity, antialiasing, point radii, color support and camera fitting. Visual comparisons describe these implementations and settings. Timing samples include readback. See measurements.json for the raw frame durations in milliseconds. A missing measurement indicates no recorded sample.
+The gallery uses one initial frame at 1200 × 800. The generator in ../../assets/templates/starweave.html supplies coordinates and endpoints for each size. Small cases are regenerated. NetV requires merging reciprocal edges. The backends differ in opacity, antialiasing, point radii, color support and camera fitting. Visual comparisons describe these implementations and settings. Timing samples include readback. See measurements.json for the raw frame durations in milliseconds. A missing measurement indicates no recorded sample.
 
 ## Build notes
 

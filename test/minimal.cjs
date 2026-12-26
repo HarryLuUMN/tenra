@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const html = fs.readFileSync(require.resolve('../minimal.html'), 'utf8');
+const html = fs.readFileSync(require.resolve('../examples/minimal.html'), 'utf8');
 const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 async function check(n, m, tree) {
   let mounted;

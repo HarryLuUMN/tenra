@@ -35,7 +35,7 @@ All ten coverage audits matched the archived full-network hubs run. They count a
 
 ## Previous monochrome overview
 
-[Raw measurements](monochrome.json) · [Viewer source](../../network.template.html) · [Tested revision](https://github.com/HarryLuUMN/tenra/commit/0f1c197)
+[Raw measurements](monochrome.json) · [Viewer source](../../assets/templates/network.html) · [Tested revision](https://github.com/HarryLuUMN/tenra/commit/0f1c197)
 
 The default viewer starts the 100M-vertex, 200M-edge hubs network at ungrouped random positions with the standard force settings. Zoom in to see black points and light gray edges on white. Lines are sampled at 32,768 links and intersections keep the same shade. The solver processes all 200M links. Every visible node contributes to a pixel count. Gray levels vary linearly with those counts up to saturation at `max(1, 2N / zoom²)`, where zoom is the camera scale in pixels per world unit.
 

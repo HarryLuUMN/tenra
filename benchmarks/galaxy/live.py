@@ -10,7 +10,7 @@ def interactive():
  native={key:Path('/tmp/swbench/public/'+key+'.js').read_text() for key in ['lg','adapters','atlas','extras']}
  native['atlas']='\n'.join(Path(f).read_text() for f in ['../../assets/grid.js','../../assets/tenra.js','../../assets/atlas.js','grid-live.js'])
  native['html']=template
- gen=Path('../../atlas.html').read_text().split('<script>')[-1].split('function resize')[0]
+ gen=Path('../../assets/templates/starweave.html').read_text().split('<script>')[-1].split('function resize')[0]
  gen=gen.replace("const $=id=>document.getElementById(id),canvas=$('map');","const $=()=>({add(){}});")
  native['run']="""
 const {name,n}=settings;window.enableGalaxyMotion=true;

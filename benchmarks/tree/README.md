@@ -1,6 +1,6 @@
 # Tenra · 100 million nodes on Apple M4 Pro
 
-[Demo](../../tree.html) · [Full-edge data](full.json) · [Level-of-detail data](lod.json) · [Verify](verify.py) · [Browser harness](run.html)
+[Demo](../../examples/tree.html) · [Full-edge data](full.json) · [Level-of-detail data](lod.json) · [Verify](verify.py) · [Browser harness](run.html)
 
 **Tested revision [cd584d4](https://github.com/HarryLuUMN/tenra/commit/cd584d488d4f95c3ab3501ee3fe7bdd04bdd7921)** on a 24 GiB Apple M4 Pro, Edge 159, Apple Metal 3, WebGPU, 1200 × 800 backing pixels, using localhost. The original [c232e07](https://github.com/HarryLuUMN/tenra/commit/c232e07) demo rejects this workload, so no speedup ratio applies. This tests the original implicit binary tree, 100,000,000 nodes and 99,999,999 edges. Extending these rates to arbitrary networks or a global repulsion solver requires new tests.
 

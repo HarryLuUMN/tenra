@@ -175,8 +175,8 @@ fn update(@builtin(global_invocation_id) g:vec3u){
   for(var j=lo+4u;j<hi;j++){f+=spring(p,j);}
   integrate(i,p,f,hi-lo);
 }
-var<workgroup> partial:array<vec2f,256>;
-@compute @workgroup_size(256)
+var<workgroup> partial:array<vec2f,64>;
+@compute @workgroup_size(64)
 fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   let k=g.x+4096u*g.y;
   if(k>=${heavy}u){return;}
@@ -184,10 +184,10 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   let p=unpack2x16snorm(src[i]);
   let lo=rows[i];let hi=rows[i+1u];
   var f=vec2f(0.);
-  for(var j=lo+t;j<hi;j+=256u){f+=spring(p,j);}
+  for(var j=lo+t;j<hi;j+=64u){f+=spring(p,j);}
   partial[t]=f;
   workgroupBarrier();
-  for(var stride=128u;stride>0u;stride>>=1u){
+  for(var stride=32u;stride>0u;stride>>=1u){
     if(t<stride){partial[t]+=partial[t+stride];}
     workgroupBarrier();
   }
@@ -201,9 +201,13 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
   let cold=vec3f(0.013,0.026,0.071);
   let blue=vec3f(0.08,0.28,0.72);
   let mint=vec3f(0.14,0.88,0.9);
-  let a=mix(cold,blue,select(0.,0.42+0.58*smoothstep(0.,7.,t),t>0.));
-  let b=mix(a,mint,smoothstep(6.,12.,t));
-  return vec4f(mix(b,vec3f(1.,0.94,0.78),smoothstep(11.,16.,t)),1.);
+  let k=clamp(log2(f32(N)/(f32(W)*f32(H))+1.),0.,7.);
+  let local=clamp((t-k+0.5)/4.8,0.,1.);
+  let low=mix(cold,vec3f(0.17,0.28,0.77),smoothstep(0.,k+1.,t));
+  let high=mix(blue,mint,smoothstep(0.,0.62,local));
+  let ink=mix(low,high,smoothstep(0.,0.36,local));
+  let tint=mix(ink,vec3f(1.,0.86,0.59),smoothstep(0.45,1.,local));
+  return vec4f(select(cold,max(vec3f(0.06,0.17,0.38),tint),t>0.),1.);
 }
 @vertex fn branch(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
   let p=screen(unpack2x16snorm(src[lines[i]]))/vec2f(f32(W),f32(H));

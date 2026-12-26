@@ -1,5 +1,5 @@
 const fs=require('fs'),dir=process.argv[2]+'/public/inputs/';
-const script=fs.readFileSync('../../assets/templates/starweave.html','utf8').split('<script>').pop().split('function resize')[0];
+const script=fs.readFileSync('../../../assets/templates/starweave.html','utf8').split('<script>').pop().split('function resize')[0];
 const build=new Function('document','Option','upload',script+'gpu={load:upload};return build')({getElementById:()=>({add(){}})},class{},(n,x,t)=>{
  const xy=new Float32Array(n*2),ij=new Uint32Array(4*n),colors=new Uint8Array(n);
  for(let i=0;i<n;i++){

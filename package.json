@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node scripts/build.cjs && python3 scripts/starter.py",
     "test": "node test/packed.cjs && node test/offline-raster.cjs && node test/force.cjs && node test/tenra.cjs && node test/atlas.cjs && node test/grid.cjs && node test/minimal.cjs && node test/network.cjs",
-    "check:build": "node scripts/build.cjs --check && python3 scripts/starter.py --check"
+    "check:build": "node scripts/build.cjs --check && python3 scripts/starter.py --check",
+    "check:results": "python3 benchmarks/network/verify.py && python3 benchmarks/tree/verify.py && python3 benchmarks/compare/analyze.py && python3 benchmarks/gpu-grid/analyze.py"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.97"

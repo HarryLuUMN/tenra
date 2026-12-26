@@ -13,7 +13,7 @@ def stats(values):
             max(values), sum(t>1000/30 for t in values)]
 
 def load(name):
-    return json.loads(Path(__file__).with_name(name+'.json').read_text())
+    return json.loads((Path(__file__).parent / 'results' / (name+'.json')).read_text())
 
 def check(data, full):
     assert data['fullEdges'] == full

@@ -4,7 +4,7 @@ import json
 import math
 from statistics import median
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent / "results"
 
 
 def read(name):

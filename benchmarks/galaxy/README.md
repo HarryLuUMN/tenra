@@ -1,16 +1,18 @@
 # Starweave gallery
 
-Open Starweave-Gallery.html locally in Edge or Chrome. Select a ▶ card to run the embedded library or a ◫ card for image navigation. Drag to pan, wheel to zoom and double click to reset. Arrow keys switch implementations. The split view uses saved frames. Tenra supports Shift-drag picking. The menu includes separate 10K and 100K d3-force scenes. Simulation controls use backend-specific settings and the update counter is not a GPU benchmark. The saved PNGs remain available on machines without WebGPU.
+[Recorded data](results/) · [All benchmarks](../README.md)
 
-The gallery uses one initial frame at 1200 × 800. The generator in ../../assets/templates/starweave.html supplies coordinates and endpoints for each size. Small cases are regenerated. NetV requires merging reciprocal edges. The backends differ in opacity, antialiasing, point radii, color support and camera fitting. Visual comparisons describe these implementations and settings. Timing samples include readback. See measurements.json for the raw frame durations in milliseconds. A missing measurement indicates no recorded sample.
+Open [Starweave-Gallery.html](Starweave-Gallery.html) locally in Edge or Chrome. Select a ▶ card to run the embedded library or a ◫ card for image navigation. Drag to pan, wheel to zoom and double click to reset. Arrow keys switch implementations. The split view uses saved frames. Tenra supports Shift-drag picking. The menu includes separate 10K and 100K d3-force scenes. Simulation controls use backend-specific settings and the update counter is not a GPU benchmark. The saved PNGs remain available on machines without WebGPU.
+
+The gallery uses one initial frame at 1200 × 800. The generator in ../../assets/templates/starweave.html supplies coordinates and endpoints for each size. Small cases are regenerated. NetV requires merging reciprocal edges. The backends differ in opacity, antialiasing, point radii, color support and camera fitting. Visual comparisons describe these implementations and settings. Timing samples include readback. See [measurements.json](results/measurements.json) for the raw frame durations in milliseconds. A missing measurement indicates no recorded sample.
 
 ## Build notes
 
-The experiment scripts target the original local benchmark checkout. B points to LargeGraphs.jl/benchmarks, S to the installed system benchmark directory, and NODE_PATH includes the benchmark node_modules. Run scripts here. The scratch directory is /tmp/swbench.
+The experiment scripts target the original local benchmark checkout. B points to LargeGraphs.jl/benchmarks, S to the installed system benchmark directory, and NODE_PATH includes the benchmark node_modules. Run the gallery scripts from [runner/](runner/). From the repository root, use `cd benchmarks/galaxy/runner`. The scratch directory is /tmp/swbench.
 
 - fixture.cjs /tmp/swbench runs under Node to create binary inputs in public/inputs. prepare.cjs adapts the benchmark scripts. The browser tests also use lightgraph.js, network.js, d3.js and d3v4.js from the benchmark environment.
-- cpu.py, plot.R and makie.jl handle Python, R and Julia renderers. wrappers.py builds Python widget pages. serve.py serves the local trial.html runner. Its /next route consumes a whitespace-separated queue of library-size names. Check browser failures manually and record them in issues.json.
-- python3 gallery.py combines shots, timing data and live bundles. node overview.cjs 345 Starweave-Overview.png uses @napi-rs/canvas to tile the results. The existing HTML can supply the embedded bundles for an offline rebuild without the experiment environment.
+- cpu.py, plot.R and makie.jl handle Python, R and Julia renderers. wrappers.py builds Python widget pages. serve.py serves the local trial.html runner. Its /next route consumes a whitespace-separated queue of library-size names. Check browser failures manually and record them in `../results/issues.json`.
+- python3 gallery.py combines shots, timing data and live bundles. node overview.cjs 345 ../Starweave-Overview.png uses @napi-rs/canvas to tile the results. The existing HTML can supply the embedded bundles for an offline rebuild without the experiment environment.
 
 ## Motion
 
@@ -26,4 +28,4 @@ Run python3 motion-check.py after building the gallery. Open /tmp/swbench/QA.htm
 
 ## End-to-end timing
 
-From this directory run python3 timing-check.py after gallery generation. Open /tmp/swbench/timing.html and repeat with ?run=2#reverse. Each path loads once at each size, warms up for one step and measures 15 updates at 10K and 100K, five at 1.75M. Each sample measures one step, coordinate transfer, WebGL drawing with links at 1200 by 800, and a one-pixel read for synchronization. It excludes session setup, validation and browser presentation. The measurements are exploratory and hardware specific. Old static screenshot metrics remain separate.
+From `benchmarks/galaxy/runner` run python3 timing-check.py after gallery generation. Open /tmp/swbench/timing.html and repeat with ?run=2#reverse. Each path loads once at each size, warms up for one step and measures 15 updates at 10K and 100K, five at 1.75M. Each sample measures one step, coordinate transfer, WebGL drawing with links at 1200 by 800, and a one-pixel read for synchronization. It excludes session setup, validation and browser presentation. The measurements are exploratory and hardware specific. Old static screenshot metrics remain separate.

@@ -1,5 +1,7 @@
 # WebGPU multilevel grid experiment
 
+[Recorded data](results/) · [All benchmarks](../README.md)
+
 Standalone research code for LargeGraphs.jl, kept separate from the released viewer and the frozen pilot. The benchmark tests a Fruchterman–Reingold step on Chen/pkustk13 with an Apple M4 Pro (20 GPU cores, 24 GB unified memory) in Edge 158. The browser reports Apple Metal 3 hardware.
 
 The recorded trials below are frozen. To rerun their original implementation, check out [0428fa3](https://github.com/HarryLuUMN/tenra/commit/0428fa36b93eb71dc82c9dfbbec7fef3b07c37ce). Opening `index.html` in the latest checkout uses its current grid kernels. See the [paired comparison](../compare/README.md) for the updated engine.
@@ -24,7 +26,7 @@ The final benchmark checks per-node step and adjacency counters, finite position
 
 ## Held-out results
 
-[Raw trials](validation.json) use seeds 101–108 and two cycles of a balanced four-method order. Values are medians over eight starts.
+[Raw trials](results/validation.json) use seeds 101–108 and two cycles of a balanced four-method order. Values are medians over eight starts.
 
 | Method | ms per step | Initial relative L2 | Last relative L2 |
 | --- | ---: | ---: | ---: |
@@ -37,5 +39,5 @@ Grid32 beat BH theta 2 in 8/8 paired timings with median paired ratio 1.211. Gri
 
 ## Exploratory records
 
-These earlier runs predate the final harness. Keep them separate from validation. [first](first.json) covers the five GraphWaGu JSON inputs from harp-lab/GraphWaGu at bee7b7b834d96a81cff7a1c8910c4a78b9d9c48b. [main](main.json) measures the full halo before work counters. [audit](audit.json) adds counters and BH controls. In these three files wide is the halo radius. In [tune](tune.json) wide denotes the finest grid retaining the halo. Tuning used seeds 47–48. An initial probe development run failed because it compared post-warmup coordinates to fresh inputs. The final harness resets positions before the probe and again before timing.
+These earlier runs predate the final harness. Keep them separate from validation. [first](results/first.json) covers the five GraphWaGu JSON inputs from harp-lab/GraphWaGu at bee7b7b834d96a81cff7a1c8910c4a78b9d9c48b. [main](results/main.json) measures the full halo before work counters. [audit](results/audit.json) adds counters and BH controls. In these three files wide is the halo radius. In [tune](results/tune.json) wide denotes the finest grid retaining the halo. Tuning used seeds 47–48. An initial probe development run failed because it compared post-warmup coordinates to fresh inputs. The final harness resets positions before the probe and again before timing.
 

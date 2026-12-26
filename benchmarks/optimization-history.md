@@ -89,7 +89,7 @@ HTML 从 28.212 缩到 4.294 MB。`2e3b876` 加入拖动固定节点和 WASM 实
 
 ## 5　Starweave 画廊的实时力模拟
 
-[本地画廊说明](galaxy/README.md) · [实时实现](galaxy/grid-live.js) · [原始计时](galaxy/starweave-e2e.json)。这部分单列为本地工作，未计入 606553e 的配对成绩。
+[本地画廊说明](galaxy/README.md) · [实时实现](galaxy/runner/grid-live.js) · [原始计时](galaxy/results/starweave-e2e.json)。这部分单列为本地工作，未计入 606553e 的配对成绩。
 
 1. 静态对照扩展为可缩放平移，再加入实时布局。去掉开场动画和周期性风力，用户启动后由布局更新坐标。
 2. **比较渲染器**时共享 WASM 布局。13 个交互实现以同一组 1 万节点起跑，前 3 步坐标一致。NetV 绘制时合并了 21 对互反边。

@@ -3,7 +3,7 @@ from statistics import median
 import json
 import math
 
-root = Path(__file__).parent
+root = Path(__file__).parent / "results"
 def verify(data, label=None):
     assert data["n"] == 100_000_000
     assert (data["w"],data["h"]) == (1200,800)

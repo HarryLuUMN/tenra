@@ -2,7 +2,7 @@
 import json,statistics as stats,random
 from pathlib import Path
 from math import isfinite
-r=json.loads(Path('validation.json').read_text())
+r=json.loads((Path(__file__).parent / 'results/validation.json').read_text())
 assert not r['adapter']['isFallbackAdapter']
 by={}
 for t in r['trials']:

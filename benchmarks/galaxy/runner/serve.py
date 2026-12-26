@@ -21,7 +21,7 @@ class H(SimpleHTTPRequestHandler):
   data=self.rfile.read(min(5000000,int(self.headers['Content-Length'])))
   if kind=='shot':
    assert data.startswith(b'\x89PNG')
-   Path('shots/'+id+'.png').write_bytes(data)
+   Path('../shots/'+id+'.png').write_bytes(data)
   else:
    with (root/'events').open('a') as f:print(time.time(),id,kind,data[:2048].decode(),file=f)
   self.send_response(200);self.end_headers()

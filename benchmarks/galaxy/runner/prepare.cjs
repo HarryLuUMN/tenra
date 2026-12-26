@@ -92,6 +92,6 @@ let build=read(B+'/system/build.cjs');
 const tail=build.slice(build.indexOf("const graphwagu=")).replace('base+source(\'extra.js\')','src').replaceAll('process.cwd()','S').replace("outfile:'public/adapters.js'","outfile:dest+'adapters.js'").replace('const graphwagu=\'GraphWaGu-main','const graphwagu=S+\'/GraphWaGu-main').replace('> 2.4','> 0.625');
 // Allow dynamic updates to GraphWaGu's storage buffer.
 const dynamic=tail.replace("const adapt=fs.readFileSync(graphwagu,'utf8')","const adapt=fs.readFileSync(graphwagu,'utf8').replaceAll('GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,','GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,')");
-const esbuild=require("esbuild");eval(dynamic.replace('.catch(()=>process.exitCode=1)',".then(()=>fs.appendFileSync(dest+'adapters.js',';\\n'+read('../../assets/force-viewer.js'))).catch(e=>{console.error(e);process.exitCode=1})"));
-fs.copyFileSync('../../assets/atlas.js',dest+'atlas.js');
+const esbuild=require("esbuild");eval(dynamic.replace('.catch(()=>process.exitCode=1)',".then(()=>fs.appendFileSync(dest+'adapters.js',';\\n'+read('../../../assets/force-viewer.js'))).catch(e=>{console.error(e);process.exitCode=1})"));
+fs.copyFileSync('../../../assets/atlas.js',dest+'atlas.js');
 fs.copyFileSync(S+'/public/lg.js',dest+'lg.js');

@@ -1,4 +1,4 @@
-// node benchmarks/raster.cjs /path/to/previous/tenra [--verify]
+// node benchmarks/compare/raster.cjs /path/to/previous/tenra [--verify]
 // Uses the software path of both checkouts, including pixel upload to a real
 // Canvas. Setup, camera positioning and pixel comparisons are outside timing.
 const {createCanvas, ImageData} = require('@napi-rs/canvas');
@@ -11,7 +11,7 @@ function load(root) {
   require(path.resolve(root, 'assets/offline-viewer.js'));
   return window.LargeGraphsOffline;
 }
-const engines = [load(process.argv[2]), load(path.resolve(__dirname, '..'))];
+const engines = [load(process.argv[2]), load(path.resolve(__dirname, '../..'))];
 let seed = 31;
 const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
 function pair(xy, edges, width, height, options = {}) {

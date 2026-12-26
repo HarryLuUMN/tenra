@@ -29,5 +29,5 @@ if mode=="WGLMakie"
     end
     Bonito.export_static("/tmp/swbench/public/WGLMakie-$n.html",app)
 else
-    save("shots/$mode-$n.png",f;px_per_unit=1)
+    save("../shots/$mode-$n.png",f;px_per_unit=1)
 end

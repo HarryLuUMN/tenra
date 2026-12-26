@@ -1,5 +1,5 @@
 from pathlib import Path
-s=Path('Starweave-Gallery.html').read_text()
+s=Path('../Starweave-Gallery.html').read_text()
 snippet="""window.testFrame=async()=>{
  const gl=plot.querySelector('canvas').getContext('webgl2'),b=new Uint8Array(4);
  const start=performance.now();

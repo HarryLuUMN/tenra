@@ -2,15 +2,15 @@ from pathlib import Path
 import json
 def interactive():
  if not Path('/tmp/swbench/public/adapters.js').exists():
-  saved=Path('Starweave-Gallery.html').read_text()
+  saved=Path('../Starweave-Gallery.html').read_text()
   data,_=json.JSONDecoder().raw_decode(saved.split('const payload=',1)[1])
   return Path('interactive.js').read_text().replace('__NATIVE__',json.dumps(data,ensure_ascii=False).replace('</','<\\/'))
  html=Path("trial.html").read_text()
  template=html[:html.rindex('<script>')].replace('<title>', '<style>#plot{transform-origin:top left}body #log{top:auto;bottom:0;right:4px;font:12px monospace;padding:4px 8px;pointer-events:none}</style><title>')
  native={key:Path('/tmp/swbench/public/'+key+'.js').read_text() for key in ['lg','adapters','atlas','extras']}
- native['atlas']='\n'.join(Path(f).read_text() for f in ['../../assets/grid.js','../../assets/tenra.js','../../assets/atlas.js','grid-live.js'])
+ native['atlas']='\n'.join(Path(f).read_text() for f in ['../../../assets/grid.js','../../../assets/tenra.js','../../../assets/atlas.js','grid-live.js'])
  native['html']=template
- gen=Path('../../assets/templates/starweave.html').read_text().split('<script>')[-1].split('function resize')[0]
+ gen=Path('../../../assets/templates/starweave.html').read_text().split('<script>')[-1].split('function resize')[0]
  gen=gen.replace("const $=id=>document.getElementById(id),canvas=$('map');","const $=()=>({add(){}});")
  native['run']="""
 const {name,n}=settings;window.enableGalaxyMotion=true;

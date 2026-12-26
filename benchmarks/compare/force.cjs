@@ -1,4 +1,4 @@
-// Run as node test/force-perf.cjs /path/to/previous/tenra
+// Run as node benchmarks/compare/force.cjs /path/to/previous/tenra
 // The previous checkout only needs assets/force-viewer.js.
 const path=require('node:path');
 const assert=require('node:assert/strict');
@@ -12,10 +12,10 @@ function load(root){
   return window.LargeGraphsForce.create;
 }
 if(!process.argv[2])throw Error('Pass the path to the baseline checkout');
-const baseline=load(process.argv[2]),current=load(path.join(__dirname,'..'));
+const baseline=load(process.argv[2]),current=load(path.join(__dirname,'../..'));
 assert.notEqual(baseline,current,'Choose a separate baseline checkout');
 const median=x=>[...x].sort((a,b)=>a-b)[x.length>>1];
-const currentSource=path.join(__dirname,'../assets/force-viewer.js');
+const currentSource=path.join(__dirname,'../../assets/force-viewer.js');
 const simdModule=readFileSync(currentSource,'utf8').match(/const forceSIMD64 = "([^"]+)"/)[1];
 const metadata={
   benchmark:'Tenra.force.step',started:new Date().toISOString(),

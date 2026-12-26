@@ -57,12 +57,13 @@ try {
   const referenceMaxErrors=await reference();
   const start=performance.now();
   const kind=args.get('kind')||'community';
-  let edges=Tenra.networkFixture(n,kind,42);
+  const demo=args.has('demo');
+  let edges=demo?await Tenra.createFixture(n,kind):Tenra.networkFixture(n,kind,42);
   const generate=performance.now()-start;
   const budget=Number(args.get('budget')||32768);
-  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget,consume:true,seedBlock:Number(args.get('block')||0),reorder:args.has('reorder')?true:undefined,charge:Number(args.get('charge')||0.018)});
+  network=await Tenra.networkGPU(document.querySelector('canvas'),n,edges,{edgeBudget:budget,consume:true,seedBlock:Number(args.get('block')||0),reorder:args.has('reorder')?true:undefined,charge:Number(args.get('charge')||0.018),...(demo&&kind==='hubs'?Tenra.hubStyle:{})});
   edges=null;
-  const data={referenceMaxErrors,kind,seed:42,generate,...network.info,ua:navigator.userAgent,init:performance.now()-start,frames};
+  const data={demo,referenceMaxErrors,kind,seed:42,generate,...network.info,ua:navigator.userAgent,init:performance.now()-start,frames};
   const cam=network.camera,fit=cam.slice();
   const nextFrame=()=>new Promise(requestAnimationFrame);
   async function audit(){

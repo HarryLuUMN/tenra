@@ -18,3 +18,6 @@ await Tenra.mountTree(document.getElementById('graph'), N);
 </script>
 `;
 fs.writeFileSync('tree.html',demo+'<script>'+bundle+tree+'</script>\n');
+const network=fs.readFileSync('network.template.html','utf8');
+const plugins=['assets/network.js','assets/net-demo.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
+fs.writeFileSync('network.html',network+'<script>'+bundle+plugins+'</script>\n</html>\n');

@@ -154,3 +154,11 @@ Tenra grew out of [Tenra.jl](https://github.com/HarryLuUMN/tenra.jl) (formerly L
 This experimental solver uses the binary tree in [minimal.html](minimal.html) with `N = 100_000_000` and `M = N - 1`. There are 99,999,999 parent-child springs. Each step visits the whole tree and draws the current positions while computing the next ones. Pixel brightness encodes node density. All links are projected by default. The hardware needs WebGPU, two 800 MB position buffers and additional working memory. Arbitrary edge lists still use the original solver and its limits.
 
 For a custom page, load [tenra.js](tenra.js) and [assets/tree.js](assets/tree.js) in that order, then call `const view = await Tenra.mountTree(container, 100_000_000)`. Give the container a size and call `view.close()` to release the device. [Measurements and methodology](benchmarks/tree/README.md) · [Notebook](examples/Tree.ipynb)
+
+## General networks with 100 million vertices
+
+[Download network.html](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/network.html) for the offline WebGPU demo. Set N at the top of the file. The default hubs example builds 200 million explicit links and initializes consecutive groups near each other. Choose random for unrelated endpoints or community for a connected network with ring and shortcut edges. Large graphs can take tens of seconds to prepare. Drag for local repulsion, Shift-drag to pan, scroll to zoom, double-click to reset the camera and press Space to pause or resume.
+
+To load a local undirected multigraph, set graph to 'file' and N to the vertex count. Press O or drop a binary edge file. Use zero-based, little-endian Uint32 pairs with no header. Every edge contributes two incidences, with loops counted twice. Set N explicitly to include isolates. In Python, `numpy.asarray(pairs, dtype='<u4').tofile('edges.bin')` writes an array of endpoint pairs in this format. Data stays in the browser.
+
+The default viewer draws every in-view node into a density image and shows a sample of links. The general solver integrates all edges and estimates long-range repulsion from up to 4,096 sources. Throughput depends on edge count, degree distribution and memory locality. [Evidence and API](benchmarks/network/README.md) · [Notebook](examples/Network.ipynb)

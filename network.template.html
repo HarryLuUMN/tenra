@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Tenra · Network</title>
+<style>
+body{margin:0;background:#030712;color:#d0ebff;font:15px system-ui}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;cursor:crosshair}
+output{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+</style>
+<canvas width="1200" height="800"></canvas>
+<output>正在准备网络…</output>
+<input type="file" accept=".bin" hidden>
+<script type="module">
+const N = 100_000_000; // 节点数
+const graph = 'hubs';  // hubs、community、random 或 file
+
+const canvas=document.querySelector('canvas'),status=document.querySelector('output');
+const picker=document.querySelector('input');
+let view,drag,busy=false,paused=false,scheduled=0;
+const report=e=>status.textContent=e.message||String(e);
+const point=e=>{
+  const ratio=Math.min(innerWidth/canvas.width,innerHeight/canvas.height);
+  return [(e.clientX-innerWidth/2)/ratio,(e.clientY-innerHeight/2)/ratio];
+};
+function request(){
+  if(view&&!scheduled)scheduled=requestAnimationFrame(draw);
+}
+async function draw(){
+  try{
+    if(!view)return;
+    await view.frame();
+    if(!paused)scheduled=requestAnimationFrame(draw);
+    else scheduled=0;
+  }catch(e){report(e)}
+}
+async function start(file){
+  if(busy)return;
+  busy=true;
+  try{
+    if(!Number.isInteger(N)||N<1||N>100_000_000)throw Error('N 应在 1 到 100,000,000 之间');
+    if(file&&file.size%8)throw Error('边表必须由两个一组的 Uint32 端点组成');
+    if(!file&&graph==='file'){report('按 O 选择 .bin 边表或将文件拖入页面');return}
+    cancelAnimationFrame(scheduled);scheduled=0;
+    if(view){await view.done();view.destroy();view=null}
+    report(file?'正在读取边表…':'正在生成 '+N.toLocaleString('en-US')+' 个节点的网络…');
+    const edges=file?new Uint32Array(await file.arrayBuffer()):await Tenra.createFixture(N,graph);
+    report('正在为 '+(edges.length/2).toLocaleString('en-US')+' 条边建立索引…');
+    const opts=(!file&&graph==='hubs')?Tenra.hubStyle:{};
+    view=await Tenra.networkGPU(canvas,N,edges,{consume:true,...opts});
+    status.textContent='';
+    paused=false;request();
+  }catch(e){report(e)}
+  finally{busy=false}
+}
+function move(e){
+  if(!drag||!view||drag.id!==e.pointerId)return;
+  const c=view.camera,[x,y]=point(e);
+  if(drag.pan){
+    c[0]=drag.u-(x-drag.x)/c[2];c[1]=drag.v-(y-drag.y)/c[2];
+  }else{
+    c[4]=c[0]+x/c[2];c[5]=c[1]+y/c[2];c[6]=(c[2]/80)**2;c[7]=0.16;
+  }
+  request();
+}
+canvas.onpointerdown=e=>{
+  if(!view)return;
+  const [x,y]=point(e);
+  canvas.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,x,y,u:view.camera[0],v:view.camera[1],pan:e.shiftKey||e.button!==0};
+  move(e);
+};
+canvas.onpointermove=move;
+canvas.onlostpointercapture=()=>{drag=null;if(view)view.camera[7]=0};
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.ondblclick=()=>{if(view){view.camera.set([0,0,384]);request()}};
+canvas.onwheel=e=>{
+  e.preventDefault();if(!view)return;
+  const [x,y]=point(e),c=view.camera;
+  const z=Math.min(160000,Math.max(150,c[2]*Math.exp(-e.deltaY*(e.deltaMode?.05:.002))));
+  c[0]+=x*(1/c[2]-1/z);c[1]+=y*(1/c[2]-1/z);c[2]=z;
+  request();
+};
+window.onkeydown=e=>{
+  if(e.code==='KeyO'&&!e.metaKey&&!e.ctrlKey&&!busy)picker.click();
+  if(e.code==='Space'&&!e.repeat){e.preventDefault();paused=!paused;if(!paused)request()}
+};
+picker.onchange=()=>{if(picker.files[0])start(picker.files[0]);picker.value=''};
+window.ondragover=e=>e.preventDefault();
+window.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])start(e.dataTransfer.files[0])};
+window.onpagehide=()=>view?.destroy();
+start();
+</script>

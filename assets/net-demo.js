@@ -32,5 +32,24 @@
     }
     return edges;
   }
+  Tenra.createFixture=async (n,kind)=>{
+    const code=networkFixture.toString()+`
+      self.onmessage=({data})=>{
+        try{
+          const edges=networkFixture(data.n,data.kind);
+          postMessage(edges,[edges.buffer]);
+        }catch(e){postMessage({error:e.message})}
+      };`;
+    const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    const worker=new Worker(url);
+    try{
+      return await new Promise((resolve,reject)=>{
+        worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+        worker.onerror=e=>reject(Error(e.message));
+        worker.postMessage({n,kind});
+      });
+    }finally{worker.terminate();URL.revokeObjectURL(url)}
+  };
+  Tenra.hubStyle={seedBlock:262144,charge:.0006,rest:.007,opacity:.38,edgeBudget:131072};
   Tenra.networkFixture=networkFixture;
 })(window.Tenra);

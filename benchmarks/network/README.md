@@ -4,6 +4,31 @@
 
 **Apple M4 Pro, 24 GiB, Edge 159, WebGPU Metal 3, 1200 × 800.** The older tree implementation at b11493e derives parents and children from IDs. Here, three configurations cover two explicit undirected edge lists. All link incidences enter each spring step. Physical display refresh is not measured.
 
+## Current monochrome demo
+
+[Raw measurements](monochrome.json) · [Viewer source](../../network.template.html) · [Tested revision](https://github.com/HarryLuUMN/tenra/commit/0f1c197)
+
+The default viewer starts the 100M-vertex, 200M-edge hubs network at ungrouped random positions with the standard force settings. Zoom in to see black points and light gray edges on white. Lines are sampled at 32,768 links and intersections keep the same shade. The solver processes all 200M links. Every visible node contributes to a pixel count. Gray levels vary linearly with those counts up to saturation at `max(1, 2N / zoom²)`, where zoom is the camera scale in pixels per world unit.
+
+Use `{monochrome:true, opacity:0.16}` in `Tenra.networkGPU` to select this drawing mode. The HTML and the benchmark's `&demo` option share their display settings. Neither changes the solver or the initial position generator. The library keeps the original palette for existing callers.
+
+| Graph | Scene | Median updates/s | Pooled updates/s | Min window | p95 ms | Max ms |
+|---|---|---:|---:|---:|---:|---:|
+| ba5b00c | overview | 38.16 | 38.44 | 37.93 | 36.2 | 79.7 |
+| ba5b00c | camera | 38.35 | 37.66 | 35.82 | 35.3 | 104.7 |
+| ba5b00c | force | 36.62 | 20.18 | 10.39 | 39.5 | 6648.4 |
+| ba5b00c | all | 38.16 | 29.37 | 10.39 | 36.9 | 6648.4 |
+| 0f1c197 | overview | 39.00 | 39.03 | 38.56 | 29.4 | 65.8 |
+| 0f1c197 | camera | 36.99 | 36.96 | 36.91 | 31.6 | 76.0 |
+| 0f1c197 | force | 38.38 | 38.10 | 37.22 | 29.8 | 40.5 |
+| 0f1c197 | all | 38.38 | 38.01 | 36.91 | 30.5 | 76.0 |
+
+Each revision ran once with the same three scenes and nine windows described below. The initial monochrome version [ba5b00c](https://github.com/HarryLuUMN/tenra/commit/ba5b00c) used a nonlinear gray scale and took 26.33 seconds to initialize. Its first pointer test included a 6.65-second gap in both animation callbacks and GPU completion callbacks. The linear version initialized in 31.77 seconds and averaged 38.01 completed updates/s. The cause of the earlier stall is unknown. These two runs cannot isolate a speed effect from the change in gray scale.
+
+All ten audits per run matched the standard `hubs` record in [pacing.json](pacing.json) at [bd54f5b](https://github.com/HarryLuUMN/tenra/commit/bd54f5b). Each audit counted 100M nodes and 400M link incidences. The following historical tables use `demo` for the previous grouped configuration. Its initial positions, force settings and edge sample differ from the current viewer.
+
+## Archived configurations
+
 **At 100M vertices the connected graph with 200M links averaged 38.44 complete updates/s from random coordinates.** Its slowest 120-step window averaged 37.17 updates/s. The independent-endpoint graph averaged 34.57 updates/s. Its p95 completion gap reached 59.5 ms, compared with 37.0 ms in the single-frame run, despite similar throughput. The two batches do not isolate queue depth from machine load. Treat the grouped demo as a separate configuration on the same connected graph.
 
 ## Workloads
@@ -77,7 +102,9 @@ From the Tenra root, run `python3 -m http.server 8000 --bind 127.0.0.1`. Open ea
 - `http://127.0.0.1:8000/benchmarks/network/run.html?kind=hubs&frames=120&runs=3`
 - `http://127.0.0.1:8000/benchmarks/network/run.html?kind=hubs&demo&frames=120&runs=3`
 
-Run `python3 benchmarks/network/verify.py` to recompute the archived tables in chronological order. The script checks all six records, 6,480 timed updates, 60 audit summaries and agreement between the two queue settings. The raw JSON contains all completion timestamps. The test can detect timing outliers and missed coverage. It does not measure physical display refresh or layout quality.
+The third address runs the current monochrome viewer configuration. To reproduce the original grouped two-frame demo, use the harness at [bd54f5b](https://github.com/HarryLuUMN/tenra/tree/bd54f5b/benchmarks/network).
+
+Run `python3 benchmarks/network/verify.py` to recompute the tables in chronological order. The script checks eight records, 8,640 timed updates and 80 audit summaries across both queue settings and both monochrome runs. The raw JSON contains all completion timestamps. The test can detect timing outliers and missed coverage. It does not measure physical display refresh or layout quality.
 
 ## API
 

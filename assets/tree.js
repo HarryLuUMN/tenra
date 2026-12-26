@@ -261,5 +261,87 @@ fn stroke(a:vec2i,b:vec2i) {
         info:{vendor:adapter.info.vendor,arch:adapter.info.architecture,n,w,h,fullEdges}};
     } catch(e){device.destroy();throw e}
   }
+
+  async function mountTree(root,n,options={}) {
+    const canvas=document.createElement('canvas');
+    canvas.width=1200;
+    canvas.height=800;
+    canvas.style.cssText='display:block;width:100%;height:100%;object-fit:contain;touch-action:none;cursor:crosshair';
+    root.style.background='#030712';
+    root.replaceChildren(canvas);
+    const fail=e=>{
+      root.style.color='white';
+      root.textContent=e.message||String(e);
+    };
+    let tree;
+    try {tree=await treeGPU(canvas,n,options)}
+    catch(e){fail(e);throw e}
+    const cam=tree.camera,initial=cam.slice();
+    let drag,paused=false,closed=false,scheduled=0,previous;
+    const input=new AbortController(),signal=input.signal;
+    function point(e){
+      const r=canvas.getBoundingClientRect(),s=Math.min(r.width/1200,r.height/800);
+      return [(e.clientX-r.left-r.width/2)/s,(e.clientY-r.top-r.height/2)/s];
+    }
+    function schedule(){
+      if(!closed&&!scheduled)scheduled=requestAnimationFrame(draw);
+    }
+    function close(){
+      if(closed)return;
+      closed=true;
+      cancelAnimationFrame(scheduled);
+      input.abort();
+      tree.destroy();
+    }
+    async function draw(){
+      try{
+        await previous;
+        scheduled=0;
+        if(closed)return;
+        tree.tick();
+        previous=tree.done();
+        if(!paused)schedule();
+      }catch(e){close();fail(e)}
+    }
+    function move(e){
+      if(!drag||e.pointerId!==drag.id)return;
+      const [x,y]=point(e);
+      if(drag.pan){
+        cam[0]=drag.u-(x-drag.x)/cam[2];
+        cam[1]=drag.v-(y-drag.y)/cam[2];
+      }else{
+        cam[4]=cam[0]+x/cam[2];cam[5]=cam[1]+y/cam[2];
+        cam[6]=(cam[2]/90)**2;cam[7]=0.18;
+      }
+      schedule();
+    }
+    function release(){drag=null;cam[7]=0}
+    canvas.onpointerdown=e=>{
+      const [x,y]=point(e);
+      canvas.setPointerCapture(e.pointerId);
+      drag={x,y,id:e.pointerId,u:cam[0],v:cam[1],pan:e.shiftKey||e.button!==0};
+      move(e);
+    };
+    canvas.onpointermove=move;
+    canvas.onlostpointercapture=release;
+    canvas.oncontextmenu=e=>e.preventDefault();
+    canvas.ondblclick=()=>{cam.set(initial);schedule()};
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();
+      const [x,y]=point(e);
+      const scale=Math.max(150,Math.min(160000,cam[2]*Math.exp(-e.deltaY*(e.deltaMode?0.045:0.002))));
+      cam[0]+=x*(1/cam[2]-1/scale);
+      cam[1]+=y*(1/cam[2]-1/scale);
+      cam[2]=scale;
+      schedule();
+    },{passive:false,signal});
+    window.addEventListener('keydown',e=>{
+      if(e.code==='Space'&&!e.repeat){e.preventDefault();paused=!paused;if(!paused)schedule()}
+    },{signal});
+    window.addEventListener('pagehide',close,{once:true,signal});
+    schedule();
+    return {close,camera:cam};
+  }
+  Tenra.mountTree=mountTree;
   Tenra.treeGPU=treeGPU;
 })(window.Tenra);

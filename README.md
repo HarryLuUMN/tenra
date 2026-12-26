@@ -146,3 +146,11 @@ python3 analyze.py
 Edit the [source modules](assets/) and rebuild the checked-in bundle. To modify the C kernels, run `sh assets/raster/build.sh` and `sh assets/raster/build-force.sh` with a wasm32-capable Clang and wasm-ld before rebuilding. The tests use @napi-rs/canvas. The demo uses no external packages.
 
 Tenra grew out of [Tenra.jl](https://github.com/HarryLuUMN/tenra.jl) (formerly LargeGraphs.jl) and its [WebGPU layout experiment](https://github.com/HarryLuUMN/tenra.jl/tree/83424d457132a123d75df51b0b234f3fab070cbe/benchmarks/gpu-grid). The archived trials come from that experiment. The standalone API and demo are new to Tenra.
+
+## 100 million nodes
+
+[Download tree.html](https://raw.githubusercontent.com/HarryLuUMN/tenra/main/tree.html) and open the saved file in a WebGPU browser. The page runs locally with all code embedded. Drag to repel nodes, Shift-drag to pan, use the wheel to zoom, double-click to restore the camera and press Space to pause or resume continuous updates. Input can still advance a step when paused. The 1200 × 800 canvas scales to fit.
+
+This experimental solver uses the binary tree in [minimal.html](minimal.html) with `N = 100_000_000` and `M = N - 1`. There are 99,999,999 parent-child springs. Each step visits the whole tree and draws the current positions while computing the next ones. Pixel brightness encodes node density. All links are projected by default. The hardware needs WebGPU, two 800 MB position buffers and additional working memory. Arbitrary edge lists still use the original solver and its limits.
+
+For a custom page, load [tenra.js](tenra.js) and [assets/tree.js](assets/tree.js) in that order, then call `const view = await Tenra.mountTree(container, 100_000_000)`. Give the container a size and call `view.close()` to release the device. [Measurements and methodology](benchmarks/tree/README.md) · [Notebook](examples/Tree.ipynb)

@@ -5,5 +5,16 @@ const bundle = '/*! Tenra | MIT | Copyright (c) 2026 Yilin Lu */\n' +
 fs.writeFileSync('tenra.js',bundle);
 const atlas = fs.readFileSync('atlas.html','utf8');
 fs.writeFileSync('starweave.html',atlas.replace('<script src="tenra.js"></script>',()=>'<script>'+bundle+'</script>'));
+const tree=fs.readFileSync('assets/tree.js','utf8');
 const minimal = fs.readFileSync('minimal.template.html','utf8');
-fs.writeFileSync('minimal.html',minimal+'<script>'+bundle+'</script>\n');
+fs.writeFileSync('minimal.html',minimal+'<script>'+bundle+tree+'</script>\n');
+const demo = `<!doctype html>
+<meta charset="utf-8">
+<title>Tenra · 100M</title>
+<div id="graph" style="position:fixed;inset:0"></div>
+<script type="module">
+const N = 100_000_000;
+await Tenra.mountTree(document.getElementById('graph'), N);
+</script>
+`;
+fs.writeFileSync('tree.html',demo+'<script>'+bundle+tree+'</script>\n');

@@ -10,42 +10,67 @@
 const args=new URLSearchParams(location.search);
 const n=Number(args.get('n')||100000000), frames=Number(args.get('frames')||36);
 const status=document.querySelector('pre'),paint=s=>status.textContent=s;
-const next=()=>new Promise(requestAnimationFrame);
 const start=performance.now();
 let tree;
 try {
   tree=await Tenra.treeGPU(document.querySelector('canvas'),n,{fullEdges:!args.has('lod')});
   const data={...tree.info,ua:navigator.userAgent,init:performance.now()-start,frames};
-  paint('Checking density');
+  const cam=tree.camera,fit=cam.slice();
+  const nextFrame=()=>new Promise(requestAnimationFrame);
+  async function audit(){
+    const result={...await tree.audit(),...await tree.verify()};
+    if(result.mass!==n||result.valid!==n)throw Error(JSON.stringify(result));
+    return result;
+  }
   tree.tick();
-  data.first=await tree.audit();
-  const cam=tree.camera;
-  if(data.first.mass!==n)throw Error(JSON.stringify(data.first));
+  data.first=await audit();
   data.trials=[];
   for(let r=0;r<Number(args.get('runs')||1);r++){
-    for(const pan of [false,true]){
-      paint('Measuring '+(pan?'pan':'fit'));
-      for(let i=0;i<10;i++){await next();tree.tick()}
+    const scenes=['overview','camera','force'];
+    for(let j=0;j<scenes.length;j++){
+      const scene=scenes[(j+r)%scenes.length];
+      paint('Measuring '+scene+' · '+(r+1));
+      cam.set(fit);
+      for(let i=0;i<20;i++){await nextFrame();await tree.frame()}
       await tree.done();
-      const times=[],begin=performance.now();
+      const times=[],completed=[],raf=[];
+      const begin=performance.now();
       for(let i=0;i<frames;i++){
-        await next();
+        const stamp=await nextFrame();
         if(document.hidden)throw Error('Test hidden');
-        if(pan){cam[0]=0.08*Math.sin(i*.04);cam[2]=525+400*Math.sin(Math.PI*i/frames)**2}
-        tree.tick();
+        const angle=2*Math.PI*i/frames;
+        if(scene==='camera'){
+          cam[0]=0.16*Math.sin(angle);
+          cam[1]=0.06*Math.sin(angle*2);
+          cam[2]=fit[2]*(1.5-0.5*Math.cos(angle));
+        }
+        if(scene==='force'){
+          cam[4]=0.35+0.11*Math.sin(angle);
+          cam[5]=0.21+0.08*Math.sin(angle*2);
+          cam[6]=(cam[2]/90)**2;
+          cam[7]=0.18;
+        }
+        await tree.frame(()=>completed.push(performance.now()-begin));
         times.push(performance.now()-begin);
+        raf.push(stamp-begin);
       }
       await tree.done();
       const elapsed=performance.now()-begin;
-      data.trials.push({pan,times,elapsed,fps:frames*1000/elapsed});
-      cam[0]=0;cam[2]=525;
+      if(completed.length!==frames)throw Error('Missing GPU completion');
+      data.trials.push({scene,times,raf,completed,elapsed,fps:frames*1000/elapsed});
+      cam.set(fit);
+      tree.tick();
+      data.trials.at(-1).check=await audit();
     }
   }
-  tree.tick();
-  data.last=await tree.audit();
-  if(data.last.mass!==n)throw Error(JSON.stringify(data.last));
+  data.last=data.trials.at(-1).check;
   if(args.has('record'))await fetch('/record',{method:'POST',body:JSON.stringify(data)});
-  paint('Finished '+JSON.stringify([data.first,data.last,data.trials.map(x=>x.fps)]));
+  paint('Finished '+JSON.stringify(data.trials.map(t=>[t.scene,t.fps,t.check.mass,t.check.moved])));
+  const download=document.createElement('a');
+  download.textContent='Save trial JSON';
+  download.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  download.download='tenra-tree.json';
+  status.append(' ',download);
 }catch(e){paint('Failed '+e.message)}
 finally{tree?.destroy()}
 </script>

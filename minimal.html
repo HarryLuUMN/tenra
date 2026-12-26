@@ -1867,7 +1867,50 @@ fn stroke(a:vec2i,b:vec2i) {
         if(failure)throw failure;
         return {frame,displayedStep:frame-1,mass,occupied,peak,edges,interior,samples};
       }
-      return {camera,tick,audit,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
+      async function verify(){
+        const blocks=Math.ceil(n/64);
+        const counts=alloc(blocks*8);
+        const audit=device.createShaderModule({code:`
+          @group(0) @binding(0) var<storage, read> a:array<vec2f>;
+          @group(0) @binding(1) var<storage, read> b:array<vec2f>;
+          @group(0) @binding(2) var<storage, read_write> totals:array<vec2u>;
+          @compute @workgroup_size(256)
+          fn compare(@builtin(global_invocation_id) gid:vec3u) {
+            if(gid.x>=${blocks}u){return;}
+            var valid=0u;
+            var moved=0u;
+            for(var j=0u;j<64u;j++){
+              let i=gid.x+j*${blocks}u;
+              if(i<${n}u){
+                let p=a[i];let q=b[i];
+                if(all(abs(p)<vec2f(1e6)) && all(abs(q)<vec2f(1e6))){valid++;}
+                if(any(p!=q)){moved++;}
+              }
+            }
+            totals[gid.x]=vec2u(valid,moved);
+          }`});
+        const pipe=await device.createComputePipelineAsync({layout:'auto',compute:{module:audit,entryPoint:'compare'}});
+        const enc=device.createCommandEncoder();
+        const pass=enc.beginComputePass();
+        pass.setPipeline(pipe);
+        pass.setBindGroup(0,group(pipe,{0:state[0],1:state[1],2:counts}));
+        pass.dispatchWorkgroups(Math.ceil(blocks/256));
+        pass.end();
+        queue.submit([enc.finish()]);
+        const values=new Uint32Array(await read(counts,0,blocks*8));
+        counts.destroy();
+        let valid=0,moved=0;
+        for(let i=0;i<values.length;i+=2){valid+=values[i];moved+=values[i+1]}
+        return {valid,moved};
+      }
+      let pending;
+      async function paced(onComplete){
+        await pending;
+        tick();
+        pending=queue.onSubmittedWorkDone();
+        if(onComplete)pending.then(onComplete);
+      }
+      return {camera,tick,audit,verify,frame:paced,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
         info:{vendor:adapter.info.vendor,arch:adapter.info.architecture,n,w,h,fullEdges}};
     } catch(e){device.destroy();throw e}
   }
@@ -1887,7 +1930,7 @@ fn stroke(a:vec2i,b:vec2i) {
     try {tree=await treeGPU(canvas,n,options)}
     catch(e){fail(e);throw e}
     const cam=tree.camera,initial=cam.slice();
-    let drag,paused=false,closed=false,scheduled=0,previous;
+    let drag,paused=false,closed=false,scheduled=0;
     const input=new AbortController(),signal=input.signal;
     function point(e){
       const r=canvas.getBoundingClientRect(),s=Math.min(r.width/1200,r.height/800);
@@ -1905,11 +1948,9 @@ fn stroke(a:vec2i,b:vec2i) {
     }
     async function draw(){
       try{
-        await previous;
-        scheduled=0;
         if(closed)return;
-        tree.tick();
-        previous=tree.done();
+        await tree.frame();
+        scheduled=0;
         if(!paused)schedule();
       }catch(e){close();fail(e)}
     }

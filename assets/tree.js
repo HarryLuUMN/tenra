@@ -42,21 +42,8 @@ fn spring(d:vec2f, rest:f32) -> vec2f {
 fn screen(p:vec2f) -> vec2f {
   return (p-camera.view.xy)*camera.view.z + vec2f(f32(W),f32(H))*0.5;
 }
-@compute @workgroup_size(256)
-fn update(@builtin(global_invocation_id) g:vec3u) {
-  let i = g.x + g.y * 1048576u;
-  if (i >= N) { return; }
-  let p = src[i];
-  let r = 0.45 * exp2(-0.55 * f32(firstLeadingBit(i+1u)));
-  var f = vec2f(0.);
-  if (i > 0u) {
-    f = spring(src[(i-1u)>>1u] - p,r);
-    let sibling = ((i-1u)^1u)+1u;
-    if (sibling < N) {
-      let d = p - src[sibling];
-      f += d * max(0., 1.65*r*inverseSqrt(max(dot(d,d),1e-18))-1.) * 0.4;
-    }
-  }
+fn integrate(i:u32,p:vec2f,r:f32,f0:vec2f) -> vec2f {
+  var f = f0;
   let child = 2u*i+1u;
   if (child < N) { f += spring(src[child] - p,r*0.6830201); }
   if (child+1u < N) { f += spring(src[child+1u] - p,r*0.6830201); }
@@ -64,14 +51,42 @@ fn update(@builtin(global_invocation_id) g:vec3u) {
     let d = p-camera.brush.xy;
     f += d * max(0., 1.-dot(d,d)*camera.brush.z) * camera.brush.w;
   }
-  let q = p + (p-dst[i])*0.87 + f*0.16;
-  dst[i] = q;
-  let pixel = vec2u(screen(q));
-  if (all(screen(q)>=vec2f(0.)) && pixel.x<W && pixel.y<H) {
-    atomicAdd(&bins[pixel.y*W+pixel.x],1u);
-  }
+  return p + (p-dst[i])*0.87 + f*0.16;
 }
-
+fn pixel(p:vec2f) -> u32 {
+  let xy = vec2i(floor(screen(p)));
+  let hit = u32(xy.y)<H && u32(xy.x)<W;
+  return select(W*H,u32(xy.y)*W+u32(xy.x),hit);
+}
+@compute @workgroup_size(256)
+fn update(@builtin(global_invocation_id) g:vec3u) {
+  let parent = g.x + g.y * 1048576u;
+  let i = parent*2u+1u;
+  if (i>=N) { return; }
+  let center = src[parent];
+  if (parent==0u) {
+    let root = integrate(0u,center,0.45,vec2f(0.));
+    dst[0]=root;
+    let at=pixel(root);
+    if(at<W*H){atomicAdd(&bins[at],1u);}
+  }
+  let r = 0.45 * exp2(-0.55 * f32(firstLeadingBit(i+1u)));
+  let a = src[i];
+  let b = src[min(i+1u,N-1u)];
+  let d = a-b;
+  let repel = d * max(0., 1.65*r*inverseSqrt(max(dot(d,d),1e-18))-1.) * 0.4;
+  let q = integrate(i,a,r,spring(center-a,r)+repel);
+  dst[i] = q;
+  let x = pixel(q);
+  var y = W*H;
+  if (i+1u<N) {
+    let z = integrate(i+1u,b,r,spring(center-b,r)-repel);
+    dst[i+1u] = z;
+    y = pixel(z);
+  }
+  if(x<W*H){atomicAdd(&bins[x],select(1u,2u,x==y));}
+  if(y<W*H && x!=y){atomicAdd(&bins[y],1u);}
+}
 @vertex fn full(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
   return vec4f(select(-1.,3.,i==1u),select(-1.,3.,i==2u),0.,1.);
 }
@@ -165,7 +180,7 @@ fn update(@builtin(global_invocation_id) g:vec3u) {
         const pass=enc.beginComputePass();
         pass.setPipeline(step);
         pass.setBindGroup(0,groups[frame%2]);
-        dispatch(pass,n);
+        dispatch(pass,Math.floor(n/2));
         pass.end();
         frame++;
         const paint=enc.beginRenderPass({colorAttachments:[{

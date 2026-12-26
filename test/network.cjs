@@ -22,3 +22,19 @@ check(9871,networkFixture(9871,'random'));
 assert.throws(()=>indexGraph(5,new Uint32Array([1,5])),RangeError);
 assert.throws(()=>indexGraph(5,new Uint32Array(1)),TypeError);
 console.log('General CSR including loops, duplicates, isolated vertices and hubs passed');
+function verifyPermutation(n,edges){
+  const ordinary=indexGraph(n,edges),repacked=indexGraph(n,edges,32768,true);
+  const {order,offsets,ids,lines}=repacked;
+  assert.equal(new Set(order).size,n);
+  for(let i=0;i<n;i++){
+    const orig=order[i];
+    assert.deepEqual(Array.from(ids.subarray(offsets[i],offsets[i+1]),v=>order[v]),
+      Array.from(ordinary.ids.subarray(ordinary.offsets[orig],ordinary.offsets[orig+1])));
+  }
+  assert.deepEqual(Array.from(lines,v=>order[v]),Array.from(ordinary.lines));
+  assert.deepEqual(Array.from(repacked.hubs.subarray(0,repacked.stats.heavy),v=>order[v]),
+    Array.from(ordinary.hubs.subarray(0,ordinary.stats.heavy)));
+}
+verifyPermutation(9871,networkFixture(9871,'random'));
+verifyPermutation(40001,networkFixture(40001));
+console.log('Reordered CSR rows, hubs and sampled links map back to their input IDs');

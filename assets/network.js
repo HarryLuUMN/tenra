@@ -2,12 +2,12 @@
   'use strict';
   const threshold=32;
 
-  function indexGraph(n,edges,budget=32768) {
+  function indexGraph(n,edges,budget=32768,reorder=false) {
     if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
     if(!Number.isSafeInteger(budget)||budget<0)throw RangeError('Invalid edge display budget');
     const m=edges.length/2,k=Math.min(m,budget);
-    const offsets=new Uint32Array(n+1),ids=new Uint32Array(Math.max(1,edges.length));
+    let offsets=new Uint32Array(n+1),ids=new Uint32Array(Math.max(1,edges.length));
     for(let i=0;i<edges.length;i++){
       const a=edges[i];
       if(a>=n)throw RangeError('Invalid endpoint at '+i);
@@ -34,7 +34,54 @@
       const base=2*Math.floor((i+.5)*m/k);
       lines[2*i]=edges[base];lines[2*i+1]=edges[base+1];
     }
-    return {offsets,ids,hubs,lines,stats:{n,m,heavy,isolates,maxDegree,displayEdges:k}};
+    let order=null;
+    if(reorder){
+      const rank=new Uint32Array(n);
+      order=new Uint32Array(n);
+      let tail=0,head=0;
+      for(let root=0;root<n;root++){
+        if(rank[root])continue;
+        order[tail]=root;rank[root]=++tail;
+        while(head<tail){
+          const v=order[head++],end=offsets[v+1];
+          for(let k=offsets[v];k<end;k++){
+            const u=ids[k];
+            if(!rank[u]){order[tail]=u;rank[u]=++tail}
+          }
+        }
+      }
+      const cols=new Uint32Array(ids.length),rows=new Uint32Array(n+1);
+      let j=0;
+      for(let i=0;i<n;i++){
+        const v=order[i],end=offsets[v+1];
+        for(let k=offsets[v];k<end;k++)cols[j++]=rank[ids[k]]-1;
+        rows[i+1]=j;
+      }
+      for(let i=0;i<k*2;i++)lines[i]=rank[lines[i]]-1;
+      for(let i=0;i<heavy;i++)hubs[i]=rank[hubs[i]]-1;
+      offsets=rows;ids=cols;
+    }
+    return {offsets,ids,hubs,lines,order,stats:{n,m,heavy,isolates,maxDegree,displayEdges:k,reorder}};
+  }
+
+  async function prepare(n,edges,budget,reorder){
+    if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder);
+    const body='const threshold='+threshold+';'+indexGraph.toString()+`
+      onmessage=({data})=>{
+        try{
+          const graph=indexGraph(...data);
+          postMessage(graph,Object.values(graph).filter(ArrayBuffer.isView).map(x=>x.buffer));
+        }catch(e){postMessage({error:e.message})}
+      };`;
+    const url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}));
+    const worker=new Worker(url);
+    try{
+      return await new Promise((resolve,reject)=>{
+        worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+        worker.onerror=e=>reject(Error(e.message));
+        worker.postMessage([n,edges,budget,reorder]);
+      });
+    }finally{worker.terminate();URL.revokeObjectURL(url)}
   }
 
   function kernel(n,w,h,heavy) {
@@ -148,7 +195,8 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
     const keys=['maxBufferSize','maxStorageBufferBindingSize'];
     if(keys.some(k=>adapter.limits[k]<limit))throw Error('WebGPU needs '+limit+' bytes per storage binding');
     const begin=performance.now();
-    let graph=indexGraph(n,edges,edgeBudget);
+    let graph=await prepare(n,edges,edgeBudget,!!opt.reorder);
+    const order=graph.order;
     const stats={...graph.stats,indexMs:performance.now()-begin};
     const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
     let failure;
@@ -193,7 +241,7 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
         for(let i=0;i<positions.length;i+=tmp.length){
           const count=Math.min(tmp.length,positions.length-i);
           for(let j=0;j<count;j++){
-            const v=positions[i+j];
+            const v=positions[order?2*order[(i+j)>>1]+(j&1):i+j];
             if(!(Math.abs(v)<=1))throw RangeError('Initial coordinates must be in [-1,1]');
             tmp[j]=Math.round(v*32767);
           }
@@ -280,7 +328,14 @@ fn hub(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) t:u32){
       }
       async function positionsAt(count){
         if(!Number.isInteger(count)||count<1||count>n)throw RangeError('Invalid sample size');
-        return Float32Array.from(new Int16Array(await read(state[frame%2],4*count)),x=>x/32767);
+        const xy=new Int16Array(await read(state[frame%2],4*(order?n:count)));
+        if(!order)return Float32Array.from(xy,x=>x/32767);
+        const out=new Float32Array(count*2);
+        for(let i=0;i<n;i++){
+          const id=order[i];
+          if(id<count){out[id*2]=xy[i*2]/32767;out[id*2+1]=xy[i*2+1]/32767}
+        }
+        return out;
       }
       return {camera,tick,audit,frame:paced,positionsAt,done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
         info:{...stats,w,h,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity}};

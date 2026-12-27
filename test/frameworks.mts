@@ -1,0 +1,10 @@
+import { useTenra as useReact } from 'tenra/react';
+import { useTenra as useVue } from 'tenra/vue';
+import { useRef } from 'react';
+import { shallowRef, ref } from 'vue';
+import { type Tenra, type GraphOptions } from 'tenra';
+const opts: GraphOptions = {nodeCount: 3};
+const react = useReact(useRef<HTMLDivElement>(null), opts);
+const vue = useVue(ref<HTMLDivElement>(), shallowRef(opts), (error:unknown)=>console.log(error));
+const a: Tenra | null = react.current;
+const b: Tenra | null = vue.value;

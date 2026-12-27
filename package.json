@@ -82,24 +82,38 @@
         "default": "./entries/tree.cjs"
       }
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./react": {
+      "import": {
+        "types": "./adapters/react.d.mts",
+        "default": "./adapters/react.mjs"
+      }
+    },
+    "./vue": {
+      "import": {
+        "types": "./adapters/vue.d.mts",
+        "default": "./adapters/vue.mjs"
+      }
+    }
   },
   "files": [
     "tenra.js",
     "tenra.mjs",
     "tenra.d.ts",
     "tenra.d.mts",
-    "entries/"
+    "entries/",
+    "adapters/"
   ],
   "scripts": {
     "build": "node scripts/build.cjs",
     "test": "node test/packed.cjs && node test/offline-raster.cjs && node test/force.cjs && node test/tenra.cjs && node test/atlas.cjs && node test/grid.cjs && node test/network.cjs && node test/layout.cjs && node test/viewer.cjs",
     "check:build": "node scripts/build.cjs --check",
     "check:results": "python3 benchmarks/network/verify.py && python3 benchmarks/tree/verify.py && python3 benchmarks/compare/analyze.py && python3 benchmarks/gpu-grid/analyze.py",
-    "check:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext test/types.mts test/types.cts",
+    "check:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext test/types.mts test/types.cts test/frameworks.mts",
     "check:package": "node test/package.cjs",
     "check": "npm run check:build && npm test && npm run check:types && npm run check:package",
-    "prepack": "npm run check:build"
+    "prepack": "npm run check:build",
+    "test:adapters": "node test/adapters.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",
@@ -108,5 +122,17 @@
     "@types/react": "19.2.14",
     "react": "19.2.4",
     "vue": "3.5.22"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "vue": ">=3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
   }
 }

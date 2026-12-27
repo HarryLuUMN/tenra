@@ -5,3 +5,6 @@ node_modules/
 /pair-star.html
 
 __pycache__/
+
+/_site/
+/tenra-*.tgz

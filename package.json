@@ -111,9 +111,11 @@
     "check:results": "python3 benchmarks/network/verify.py && python3 benchmarks/tree/verify.py && python3 benchmarks/compare/analyze.py && python3 benchmarks/gpu-grid/analyze.py",
     "check:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext test/types.mts test/types.cts test/frameworks.mts",
     "check:package": "node test/package.cjs",
-    "check": "npm run check:build && npm test && npm run check:types && npm run check:package",
+    "check": "npm run check:build && npm test && npm run check:types && npm run check:package && npm run docs:build",
     "prepack": "npm run check:build",
-    "test:adapters": "node test/adapters.mjs"
+    "test:adapters": "node test/adapters.mjs",
+    "docs:build": "node --check docs/site/site.js && node scripts/site.cjs",
+    "test:browser": "npm run docs:build && node test/browser.cjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

@@ -1,0 +1,37 @@
+name: Tenra checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run check:results
+      - run: npm install --ignore-scripts --no-save react-dom@19.2.4 jsdom@26.1.0
+      - run: npm run test:adapters
+      - run: npm run test:browser
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - run: npm pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tenra-node-${{ matrix.node }}
+          path: tenra-*.tgz
+          if-no-files-found: error

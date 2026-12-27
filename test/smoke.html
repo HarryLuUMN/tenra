@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Tenra browser checks</title>
+<div id="app" style="width:460px;height:280px"></div>
+<pre id="report">Starting…</pre>
+<script type="module">
+const report=document.querySelector('#report');
+const checks=[];
+const check=(ok,text)=>{if(!ok)throw Error(text);checks.push(text);report.textContent=checks.join('\n')};
+try {
+  const T=await import('./tenra.mjs');
+  const {canvas,webgl2,webgpu} = T.capabilities();
+  check(canvas&&!globalThis.Tenra,'Isolated browser ESM');
+  const root=document.querySelector('#app');
+  const edges=new Uint32Array([0,1,1,2,2,0]);
+  const positions=new Float32Array([-.45,-.4,.45,-.4,0,.45]);
+  for(const renderer of ['canvas','software',...(webgl2?['webgl2']:[])]){
+    const g=T.createGraph(root,{positions,edges,renderer,style:{arrows:true,labels:true}});
+    await g.ready;
+    check(g.backend===renderer,'Mounted '+renderer);
+    const p=await g.getPositions(), el=root.querySelector('canvas'), box=el.getBoundingClientRect();
+    let hit=-1;
+    g.on('nodeClick',e=>hit=e.index);
+    const ev={button:0,clientX:box.left+p[0],clientY:box.top+p[1],pointerId:1};
+    el.setPointerCapture=()=>{};
+    for(const event of ['pointerdown','pointerup'])el.dispatchEvent(new PointerEvent(event,ev));
+    check(hit===0,'Node event on '+renderer);
+    g.pan(2,1).zoom(2).fit().focusNode(1);
+    check((await g.exportPNG()).size>500,'PNG export on '+renderer);
+    g.destroy();
+    check(root.childElementCount===0,'Teardown on '+renderer);
+  }
+  const g=new T.Tenra(root,{nodeCount:3,edges,layout:{type:'force'}});
+  await g.ready;
+  const p=await g.getPositions();
+  await g.step(3);
+  check((await g.getPositions()).some((v,i)=>p[i]!==v),'WASM motion on '+g.backend);
+  g.destroy();
+  report.dataset.core='pass';
+  if(webgpu && await navigator.gpu.requestAdapter()){
+    const session=await T.createLayoutGPU(3,edges,{positions});
+    const one=(await session.step()).slice();
+    session.pin(1,.3,.45);
+    const final=await session.step(2);
+    check(final.every(Number.isFinite)&&one.some((v,i)=>v!==final[i])&&Math.abs(final[2]-.3)<.0001,'Grid GPU pin and readback');
+    session.destroy();
+    const c=document.createElement('canvas');
+    c.width=600;c.height=400;root.appendChild(c);
+    const net=await T.networkGPU(c,3,edges,{positions,neighborhoods:1});
+    await net.step();net.select(0);await net.fit();net.redraw();await net.done();
+    const coords=await net.positionsAt(3);
+    const audit=await net.audit();
+    check(audit.incidences===6&&coords.every(Number.isFinite),'WebGPU network on '+net.info.vendor+' '+net.info.arch);
+    net.destroy();c.remove();
+    report.dataset.gpu='pass';
+  }else{report.dataset.gpu='unavailable';report.textContent+='\nNo WebGPU adapter';}
+  report.dataset.result='pass';report.textContent+='\nPASS';
+}catch(e){report.dataset.result='fail';report.textContent+='\nFAIL '+e.stack;}
+</script></html>

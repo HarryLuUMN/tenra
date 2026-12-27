@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/tenra">npm</a> &nbsp;·&nbsp;
   <a href="https://harryluumn.github.io/tenra/"><strong>Documentation</strong></a> &nbsp;·&nbsp;
   <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/Tenra-Starter.zip">Download starter</a> &nbsp;·&nbsp;
   <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/network.html">100M demo</a> &nbsp;·&nbsp;
@@ -21,7 +22,7 @@
 ## Install
 
 ```sh
-npm install github:HarryLuUMN/tenra#v0.2.0
+npm install tenra
 ```
 
 The core has no runtime dependencies. Use ESM or CommonJS with TypeScript declarations, or download the [standalone browser script](https://harryluumn.github.io/tenra/tenra.js).

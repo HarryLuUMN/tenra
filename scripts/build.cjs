@@ -12,8 +12,14 @@ function emit(file, contents) {
   }
 }
 
-const modules = ['force-viewer', 'offline-viewer', 'grid', 'tenra', 'atlas'];
-const bundle = '/*! Tenra | MIT | Copyright (c) 2026 Yilin Lu */\n' +
-  modules.map(name => read(`assets/${name}.js`)).join('\n');
-const library = bundle + read('assets/network.js') + '\n(function(){\n' + read('assets/layout.js') + '\ninstallLayout(window.Tenra, window);\n})();\n';
+const modules = ['force-viewer', 'offline-viewer', 'grid', 'tenra', 'atlas', 'network', 'tree', 'layout', 'viewer', 'capabilities'];
+const version = JSON.parse(read('package.json')).version;
+const library = `/*! Tenra ${version} | MIT | Copyright (c) 2026 Yilin Lu */
+(function(window) {
+${modules.map(name => read('assets/' + name + '.js')).join('\n')}
+installLayout(window.Tenra, window);
+installViewer(window.Tenra, window);
+Object.assign(window.Tenra, {capabilities, version: '${version}'});
+})(window);
+`;
 emit('tenra.js', library);

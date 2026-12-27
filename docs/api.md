@@ -1,4 +1,6 @@
-# Browser API
+# Low-level browser API
+
+[Full documentation](https://harryluumn.github.io/tenra/) · [Managed graphs](https://harryluumn.github.io/tenra/#create) · [Persistent GPU layout](https://harryluumn.github.io/tenra/#session) · [TypeScript declarations](../tenra.d.ts)
 
 [Tenra](../README.md) · [Examples](https://github.com/HarryLuUMN/tenra-gallery/tree/main/examples) · [Development](development.md)
 

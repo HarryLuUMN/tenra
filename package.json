@@ -115,14 +115,15 @@
     "prepack": "npm run check:build",
     "test:adapters": "node test/adapters.mjs",
     "docs:build": "node --check docs/site/site.js && node scripts/site.cjs",
-    "test:browser": "npm run docs:build && node test/browser.cjs"
+    "test:browser": "npm run docs:build && node test/browser.cjs",
+    "docs:publish": "sh scripts/publish-site.sh"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "playwright-core": "1.62.1",
     "@napi-rs/canvas": "0.1.97",
     "@types/react": "19.2.14",
+    "playwright-core": "1.62.1",
     "react": "19.2.4",
+    "typescript": "5.9.3",
     "vue": "3.5.22"
   },
   "peerDependencies": {

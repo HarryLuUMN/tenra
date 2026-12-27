@@ -9,15 +9,46 @@
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/Tenra-Starter.zip"><strong>Download starter</strong></a> &nbsp;·&nbsp;
+  <a href="https://harryluumn.github.io/tenra/"><strong>Documentation</strong></a> &nbsp;·&nbsp;
+  <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/Tenra-Starter.zip">Download starter</a> &nbsp;·&nbsp;
   <a href="https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/network.html">100M demo</a> &nbsp;·&nbsp;
   <a href="https://github.com/HarryLuUMN/tenra-gallery">Gallery</a> &nbsp;·&nbsp;
-  <a href="docs/api.md">API</a> &nbsp;·&nbsp;
+  <a href="https://harryluumn.github.io/tenra/#methods">API</a> &nbsp;·&nbsp;
   <a href="benchmarks/">Benchmarks</a> &nbsp;·&nbsp;
   <a href="LICENSE">MIT</a>
 </p>
 
-## Quick start
+## Install
+
+```sh
+npm install github:HarryLuUMN/tenra#v0.2.0
+```
+
+The core has no runtime dependencies. Use ESM or CommonJS with TypeScript declarations, or download the [standalone browser script](https://harryluumn.github.io/tenra/tenra.js).
+
+## Create an interactive graph
+
+Give the host element a visible size, for example `<div id="graph" style="height:420px"></div>`. In a bundled browser application, run this after the host mounts.
+
+```js
+import { createGraph } from 'tenra'
+
+const graph = createGraph('#graph', {
+  nodes: [{id: 'Ada'}, {id: 'Bea'}, {id: 'Cy'}],
+  edges: [{source: 'Ada', target: 'Bea'}, {source: 'Bea', target: 'Cy'}],
+  layout: {type: 'force', continuous: false},
+  style: {labels: true}
+})
+await graph.ready
+graph.on('nodeClick', ({id}) => console.log(id))
+await graph.step(12)
+```
+
+Drag a node to resume the layout. Call `graph.destroy()` when the host unmounts. Server imports are safe. Mount the viewer on the client.
+
+[Data formats](https://harryluumn.github.io/tenra/#data) · [Events and plugins](https://harryluumn.github.io/tenra/#events) · [React and Vue](https://harryluumn.github.io/tenra/#frameworks) · [Renderer limits](https://harryluumn.github.io/tenra/#limits)
+
+## Plain HTML
 
 Extract [Tenra-Starter.zip](https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/Tenra-Starter.zip) and open `quickstart.html`. Edit the node and edge arrays to try your own data. The starter works offline.
 
@@ -46,7 +77,7 @@ Each node has an `x, y` pair. Each edge connects two zero-based node indices. Dr
 
 ## Examples
 
-[Download Tenra Gallery](https://github.com/HarryLuUMN/tenra-gallery/archive/refs/heads/main.zip), extract it and open `index.html`. Choose from seven demos, including the interactive network, the 100M-node WebGPU viewer and the Starweave library comparison. The gallery also includes two Jupyter notebooks.
+[Download Tenra Gallery](https://github.com/HarryLuUMN/tenra-gallery/archive/refs/heads/main.zip), extract it and open `index.html`. Choose from seven demos, including the interactive network, the 100M-node WebGPU viewer and the Starweave library comparison. The gallery also includes four Jupyter notebooks.
 
 [Gallery](https://github.com/HarryLuUMN/tenra-gallery) · [Controls and data formats](https://github.com/HarryLuUMN/tenra-gallery/tree/main/examples) · [Library comparison](https://github.com/HarryLuUMN/tenra-gallery/tree/main/comparison)
 

@@ -7,21 +7,20 @@ The built library is checked in. Standalone viewers and notebooks live in [Tenra
 ## Build and test
 
 ```sh
-npm install
+npm ci
 npm run build
-npm test
-npm run check:build
+npm run check
 npm run check:results
 ```
 
-- `npm run build` assembles the browser library.
+- `npm run build` assembles the classic browser / CommonJS and isolated ESM builds. Edit [tenra.d.ts](../tenra.d.ts) to change the public declarations.
 - `npm test` runs the Node suites, including software rendering tests with `@napi-rs/canvas`. The mocked GPU tests check setup and command order. Hardware testing uses the [browser harnesses](../benchmarks/README.md#run-a-browser-experiment).
 - `npm run check:build` compares the checked-in library with its source. It writes nothing.
 - `npm run check:results` validates the saved studies without running new trials. Gallery reproduction has [separate instructions](https://github.com/HarryLuUMN/tenra-gallery/blob/main/comparison/README.md#build-notes).
 
 ## Where to edit
 
-[scripts/build.cjs](../scripts/build.cjs) assembles [tenra.js](../tenra.js) from [assets/](../assets/). The [binary tree extension](../assets/tree.js) loads separately. The [network fixture](../benchmarks/network/fixture.js) supplies synthetic test edges. The [Starweave input](../benchmarks/compare/star-input.js) preserves the seeded benchmark independently of changes to the gallery.
+[scripts/build.cjs](../scripts/build.cjs) assembles [tenra.js](../tenra.js) from [assets/](../assets/). The [binary tree extension](../assets/tree.js) ships in both builds. The [network fixture](../benchmarks/network/fixture.js) supplies synthetic test edges. The [Starweave input](../benchmarks/compare/star-input.js) preserves the seeded benchmark independently of changes to the gallery.
 
 For changes to the [C kernels](../assets/raster/), use a wasm32-capable Clang and wasm-ld, or set `CC=zig` for each shell command. The scripts update the embedded WebAssembly in the source modules.
 
@@ -31,6 +30,15 @@ sh assets/raster/build-force.sh
 npm run build
 npm test
 ```
+
+## Release checks
+
+`npm run check` verifies the generated files, runs unit and TypeScript tests, installs an actual tarball in an empty directory and builds the documentation. The package test runs the consumer offline. Both module formats must import without a DOM. CI repeats these checks on Node.js 22 and 24.
+
+- For the framework integration tests, run `npm install --no-save --ignore-scripts react-dom@19.2.4 jsdom@26.1.0`, then `npm run test:adapters`.
+- For the browser checks, point `CHROME_PATH` at a Chromium executable and run `npm run test:browser`. Set `TENRA_REQUIRE_WEBGPU=1` to fail on hosts without a WebGPU adapter. Read the hardware vendor in the output before reporting GPU results.
+- For the documentation site, edit [docs/site](site/), run `npm run docs:build` and preview with `python3 -m http.server 8000 --bind 127.0.0.1 --directory _site`. Check the sample, search, narrow screens and theme controls. The release maintainer publishes the reviewed static files to the root of the `gh-pages` branch with `npm run docs:publish` from a clean, pushed main checkout.
+- For a version change, update package.json, the lockfile and site version references together. Rebuild both entry points, run the checks, review `npm pack --dry-run`, then tag the tested commit. [Release notes](../CHANGELOG.md) describe compatibility and backend limits.
 
 ## Updating examples
 

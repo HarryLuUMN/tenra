@@ -1598,6 +1598,7 @@ window.TenraGrid={prepare};
   const threshold=32;
 
   function indexGraph(n,edges,budget=32768,reorder=false,neighborhoods=0) {
+    const threshold=32;
     if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
     if(!Number.isSafeInteger(budget)||budget<0)throw RangeError('Invalid edge display budget');
@@ -1684,7 +1685,7 @@ window.TenraGrid={prepare};
 
   async function prepare(n,edges,budget,reorder,consume,neighborhoods){
     if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder,neighborhoods);
-    const body='const threshold='+threshold+';'+indexGraph.toString()+`
+    const body='const indexGraph='+indexGraph.toString()+';'+`
       onmessage=({data})=>{
         try{
           const graph=indexGraph(...data);
@@ -1860,12 +1861,17 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 `;
   }
   async function networkGPU(canvas,n,edges,opt={}) {
+    if(!canvas?.getContext || !Number.isInteger(canvas.width) || !Number.isInteger(canvas.height) ||
+       canvas.width<1 || canvas.height<1)throw TypeError('Expected a sized canvas');
+    if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
+    if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
+    if(opt.consume && opt.positions?.buffer===edges.buffer)throw TypeError('Cannot transfer a buffer shared with positions');
     const w=canvas.width,h=canvas.height;
     const {positions,monochrome=false,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
     if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>100000000)throw RangeError('Invalid seed block');
     if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
     if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
-    const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
+    const adapter=await globalThis.navigator?.gpu?.requestAdapter({powerPreference:'high-performance'});
     if(!adapter)throw Error('WebGPU unavailable');
     const limit=Math.max(4*(n+1),edges.byteLength,4*w*h,262144);
     const keys=['maxBufferSize','maxStorageBufferBindingSize'];
@@ -1881,7 +1887,11 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
     const {order,samples}=graph;
     const stats={...graph.stats,indexMs:performance.now()-begin};
     const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
-    let failure;
+    let failure,closed=false;
+    function assertOpen(){
+      if(closed)throw Error('Network destroyed');
+      if(failure)throw failure;
+    }
     device.onuncapturederror=e=>{failure=e.error};
     device.lost.then(e=>{failure=Error(e.message||'GPU lost')});
     const queue=device.queue;
@@ -1889,6 +1899,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       device.pushErrorScope('out-of-memory');
       device.pushErrorScope('validation');
       const ctx=canvas.getContext('webgpu');
+      if(!ctx)throw Error('Canvas cannot provide a WebGPU context');
       const format=navigator.gpu.getPreferredCanvasFormat();
       ctx.configure({device,format,alphaMode:'opaque'});
       const B=GPUBufferUsage;
@@ -1959,10 +1970,12 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       const camera=new Float32Array([0,0,Math.min(w,h)*.48,0,0,0,0,0,rest,rate,damping,opacity]);
       let selected=null;
       function select(index){
+        assertOpen();
         if(index!==null&&!detail[index])throw RangeError('Unknown neighborhood');
         selected=index===null?null:detail[index];
       }
       async function fit(){
+        assertOpen();
         if(!selected){camera.set([0,0,Math.min(w,h)*.48]);return}
         const part=selected,bytes=part.nodes.length*4;
         const staging=alloc(bytes,B.COPY_DST|B.MAP_READ);
@@ -1982,7 +1995,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         }finally{staging.destroy()}
       }
       function tick(audit=false,advance=true,paintFrame=true){
-        if(failure)throw failure;
+        assertOpen();
         const enc=device.createCommandEncoder(),side=frame%2;
         camera[3]=Number(audit);
         queue.writeBuffer(params,0,camera);
@@ -2004,7 +2017,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
           }
         }
         pass.end();
-        if(!paintFrame){queue.submit([enc.finish()]);frame++;return}
+        if(!paintFrame){queue.submit([enc.finish()]);if(advance)frame++;return}
         const paint=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[1,1,1,1]}]});
         if(selected){
           if(selected.edgeCount){
@@ -2023,12 +2036,13 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       }
       async function read(buffer,size){
         const staging=alloc(size,B.COPY_DST|B.MAP_READ);
-        const enc=device.createCommandEncoder();
-        enc.copyBufferToBuffer(buffer,0,staging,0,size);
-        queue.submit([enc.finish()]);
-        await staging.mapAsync(GPUMapMode.READ);
-        const out=staging.getMappedRange().slice(0);
-        staging.unmap();staging.destroy();return out;
+        try{
+          const enc=device.createCommandEncoder();
+          enc.copyBufferToBuffer(buffer,0,staging,0,size);
+          queue.submit([enc.finish()]);
+          await staging.mapAsync(GPUMapMode.READ);
+          return staging.getMappedRange().slice(0);
+        }finally{staging.destroy()}
       }
       async function audit(){
         tick(true);
@@ -2072,6 +2086,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         if(cb)tail.then(cb);
       }
       async function positionsAt(count){
+        assertOpen();
         if(!Number.isInteger(count)||count<1||count>n)throw RangeError('Invalid sample size');
         const xy=new Int16Array(await read(state[frame%2],4*(order?n:count)));
         if(!order)return Float32Array.from(xy,x=>x/32767);
@@ -2084,10 +2099,169 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       }
       return {camera,tick,audit,frame:paced,step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
         neighborhoods:detail.map(p=>({root:p.root,nodes:p.nodes.length,edges:p.edgeCount})),
-        done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
+        done:async()=>{assertOpen();await queue.onSubmittedWorkDone();assertOpen()},
+        destroy(){if(!closed){closed=true;device.onuncapturederror=null;ctx.unconfigure?.();device.destroy()}},
         info:{...stats,w,h,monochrome,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
     }catch(e){device.destroy();throw e}
   }
   Tenra.indexGraph=indexGraph;
   Tenra.networkGPU=networkGPU;
 })(window.Tenra);
+
+(function(){
+function installLayout(T, env) {
+  'use strict';
+
+  // Grid32 and Grid256 keep their CSR, shader pipelines and two position
+  // buffers alive across calls. Only the final state of a batch is read back.
+  T.createLayoutGPU = async function createLayoutGPU(n, edges, {
+    positions, seed = 42, cutoff = 32, coolingSteps = 300, signal
+  } = {}) {
+    if (![32, 256].includes(cutoff) || !Number.isInteger(seed) ||
+        !Number.isSafeInteger(coolingSteps) || coolingSteps < 1)
+      throw new RangeError('Invalid layout parameters');
+    if (signal != null && (typeof signal.addEventListener !== 'function' ||
+        typeof signal.removeEventListener !== 'function' || typeof signal.aborted !== 'boolean'))
+      throw new TypeError('Expected an AbortSignal');
+    const abortReason = () => signal.reason ?? new DOMException('Layout aborted', 'AbortError');
+    if (signal?.aborted) throw abortReason();
+    const csr = T.adjacency(n, edges);
+    // The grid shader stores bounds as signed 16.16 fixed-point values.
+    const valid = x => Number.isFinite(x) && Math.abs(Math.fround(x)) < 32768;
+    if (positions !== undefined) {
+      if (!(positions instanceof Float32Array) || positions.length !== 2 * n)
+        throw new TypeError('Expected a Float32Array with two coordinates per vertex');
+      if (!positions.every(valid)) throw new RangeError('Invalid grid coordinate');
+      positions = new Float32Array(positions);
+    }
+    const gpu = env.navigator?.gpu ?? globalThis.navigator?.gpu;
+    const adapter = await gpu?.requestAdapter({powerPreference: 'high-performance'});
+    if (signal?.aborted) throw abortReason();
+    if (!adapter) throw new Error('WebGPU unavailable');
+    const bytes = Math.max(8 * n, csr.byteLength, 256 * 256 * 24);
+    if (bytes > adapter.limits.maxBufferSize || bytes > adapter.limits.maxStorageBufferBindingSize)
+      throw new RangeError('Graph exceeds the WebGPU adapter buffer limit');
+    const device = await adapter.requestDevice({
+      requiredLimits: {maxBufferSize: bytes, maxStorageBufferBindingSize: bytes}
+    });
+    const allocated = [];
+    let failure, closed = false;
+    const assertOpen = () => { if (closed) throw failure; };
+    function close(reason) {
+      if (closed) return;
+      closed = true;
+      failure = reason;
+      signal?.removeEventListener('abort', abort);
+      device.onuncapturederror = null;
+      for (const buffer of allocated) buffer.destroy();
+      allocated.length = 0;
+      device.destroy();
+    }
+    function abort() { close(abortReason()); }
+    const queue = device.queue;
+    try {
+      signal?.addEventListener('abort', abort, {once: true});
+      if (signal?.aborted) throw abortReason();
+      device.lost.then(info => close(new Error(info.message || 'WebGPU device lost')));
+      device.onuncapturederror = e => close(e.error);
+      device.pushErrorScope('out-of-memory');
+      device.pushErrorScope('validation');
+      const {batch, xy, init, read} = await env.TenraGrid.prepare(
+        device, n, csr, 256, cutoff, seed, 0, allocated, false
+      );
+      assertOpen();
+      positions ??= init;
+      queue.writeBuffer(xy[0], 0, positions);
+      const validation = await device.popErrorScope();
+      const oom = await device.popErrorScope();
+      assertOpen();
+      if (validation || oom) throw validation || oom;
+
+      let iteration = 0, age = 0, pinned = -1, busy = false, edits;
+      const point = new Float32Array(2);
+      const temperature = () => 0.02 * Math.pow(0.005, age >= coolingSteps
+        ? 1 : Math.floor(age / 20) * 20 / coolingSteps);
+
+      function pin(index, x, y) {
+        assertOpen();
+        if (!Number.isInteger(index) || index < 0 || index >= n || !valid(x) || !valid(y))
+          throw new RangeError('Invalid pin');
+        pinned = index;
+        point[0] = x;
+        point[1] = y;
+        queue.writeBuffer(xy[iteration % 2], 8 * index, point);
+        positions.set(point, 2 * index);
+        // A pointer event may race an already submitted GPU-to-CPU copy.
+        if (edits) edits.set(index, point.slice());
+      }
+
+      async function run(count) {
+        assertOpen();
+        if (busy) throw new Error('Await the previous layout operation first');
+        busy = true;
+        try {
+          let queued = 0;
+          while (count > 0) {
+            const length = pinned >= 0 ? 1 : Math.min(count, 20 - age % 20,
+              age < coolingSteps ? coolingSteps - age : 20);
+            batch(length, temperature(), iteration % 2);
+            iteration += length;
+            age += length;
+            count -= length;
+            if (pinned >= 0) queue.writeBuffer(xy[iteration % 2], 8 * pinned, point);
+            queued += length;
+            if (queued >= 256 && count > 0) {
+              await queue.onSubmittedWorkDone();
+              assertOpen();
+              queued = 0;
+            }
+          }
+          const encoder = device.createCommandEncoder();
+          encoder.copyBufferToBuffer(xy[iteration % 2], 0, read, 0, 8 * n);
+          queue.submit([encoder.finish()]);
+          edits = new Map();
+          await read.mapAsync(GPUMapMode.READ);
+          assertOpen();
+          try {
+            positions.set(new Float32Array(read.getMappedRange()));
+          } finally {
+            read.unmap();
+          }
+          for (const [index, p] of edits) positions.set(p, 2 * index);
+          for (let i = 0; i < positions.length; i++) {
+            if (!valid(positions[i])) throw new RangeError('GPU position outside grid range');
+          }
+          return positions;
+        } catch (error) {
+          close(error);
+          throw failure;
+        } finally {
+          edits = undefined;
+          busy = false;
+        }
+      }
+
+      return {
+        positions,
+        get iteration() { return iteration; },
+        get temperature() { return temperature(); },
+        async step(count = 1) {
+          if (!Number.isSafeInteger(count) || count < 1 || count > 10000)
+            throw new RangeError('Expected 1 to 10,000 steps');
+          return run(count);
+        },
+        read: () => run(0),
+        pin,
+        release() { assertOpen(); pinned = -1; },
+        reheat() { assertOpen(); age = 0; },
+        destroy() { close(new Error('Layout destroyed')); }
+      };
+    } catch (error) {
+      close(error);
+      throw failure;
+    }
+  };
+}
+
+installLayout(window.Tenra, window);
+})();

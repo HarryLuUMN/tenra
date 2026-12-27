@@ -3,6 +3,7 @@
   const threshold=32;
 
   function indexGraph(n,edges,budget=32768,reorder=false,neighborhoods=0) {
+    const threshold=32;
     if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
     if(!Number.isSafeInteger(budget)||budget<0)throw RangeError('Invalid edge display budget');
@@ -89,7 +90,7 @@
 
   async function prepare(n,edges,budget,reorder,consume,neighborhoods){
     if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder,neighborhoods);
-    const body='const threshold='+threshold+';'+indexGraph.toString()+`
+    const body='const indexGraph='+indexGraph.toString()+';'+`
       onmessage=({data})=>{
         try{
           const graph=indexGraph(...data);
@@ -265,12 +266,17 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 `;
   }
   async function networkGPU(canvas,n,edges,opt={}) {
+    if(!canvas?.getContext || !Number.isInteger(canvas.width) || !Number.isInteger(canvas.height) ||
+       canvas.width<1 || canvas.height<1)throw TypeError('Expected a sized canvas');
+    if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
+    if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
+    if(opt.consume && opt.positions?.buffer===edges.buffer)throw TypeError('Cannot transfer a buffer shared with positions');
     const w=canvas.width,h=canvas.height;
     const {positions,monochrome=false,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
     if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>100000000)throw RangeError('Invalid seed block');
     if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
     if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
-    const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
+    const adapter=await globalThis.navigator?.gpu?.requestAdapter({powerPreference:'high-performance'});
     if(!adapter)throw Error('WebGPU unavailable');
     const limit=Math.max(4*(n+1),edges.byteLength,4*w*h,262144);
     const keys=['maxBufferSize','maxStorageBufferBindingSize'];
@@ -286,7 +292,11 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
     const {order,samples}=graph;
     const stats={...graph.stats,indexMs:performance.now()-begin};
     const device=await adapter.requestDevice({requiredLimits:Object.fromEntries(keys.map(k=>[k,limit]))});
-    let failure;
+    let failure,closed=false;
+    function assertOpen(){
+      if(closed)throw Error('Network destroyed');
+      if(failure)throw failure;
+    }
     device.onuncapturederror=e=>{failure=e.error};
     device.lost.then(e=>{failure=Error(e.message||'GPU lost')});
     const queue=device.queue;
@@ -294,6 +304,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       device.pushErrorScope('out-of-memory');
       device.pushErrorScope('validation');
       const ctx=canvas.getContext('webgpu');
+      if(!ctx)throw Error('Canvas cannot provide a WebGPU context');
       const format=navigator.gpu.getPreferredCanvasFormat();
       ctx.configure({device,format,alphaMode:'opaque'});
       const B=GPUBufferUsage;
@@ -364,10 +375,12 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       const camera=new Float32Array([0,0,Math.min(w,h)*.48,0,0,0,0,0,rest,rate,damping,opacity]);
       let selected=null;
       function select(index){
+        assertOpen();
         if(index!==null&&!detail[index])throw RangeError('Unknown neighborhood');
         selected=index===null?null:detail[index];
       }
       async function fit(){
+        assertOpen();
         if(!selected){camera.set([0,0,Math.min(w,h)*.48]);return}
         const part=selected,bytes=part.nodes.length*4;
         const staging=alloc(bytes,B.COPY_DST|B.MAP_READ);
@@ -387,7 +400,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         }finally{staging.destroy()}
       }
       function tick(audit=false,advance=true,paintFrame=true){
-        if(failure)throw failure;
+        assertOpen();
         const enc=device.createCommandEncoder(),side=frame%2;
         camera[3]=Number(audit);
         queue.writeBuffer(params,0,camera);
@@ -409,7 +422,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
           }
         }
         pass.end();
-        if(!paintFrame){queue.submit([enc.finish()]);frame++;return}
+        if(!paintFrame){queue.submit([enc.finish()]);if(advance)frame++;return}
         const paint=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[1,1,1,1]}]});
         if(selected){
           if(selected.edgeCount){
@@ -428,12 +441,13 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       }
       async function read(buffer,size){
         const staging=alloc(size,B.COPY_DST|B.MAP_READ);
-        const enc=device.createCommandEncoder();
-        enc.copyBufferToBuffer(buffer,0,staging,0,size);
-        queue.submit([enc.finish()]);
-        await staging.mapAsync(GPUMapMode.READ);
-        const out=staging.getMappedRange().slice(0);
-        staging.unmap();staging.destroy();return out;
+        try{
+          const enc=device.createCommandEncoder();
+          enc.copyBufferToBuffer(buffer,0,staging,0,size);
+          queue.submit([enc.finish()]);
+          await staging.mapAsync(GPUMapMode.READ);
+          return staging.getMappedRange().slice(0);
+        }finally{staging.destroy()}
       }
       async function audit(){
         tick(true);
@@ -477,6 +491,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         if(cb)tail.then(cb);
       }
       async function positionsAt(count){
+        assertOpen();
         if(!Number.isInteger(count)||count<1||count>n)throw RangeError('Invalid sample size');
         const xy=new Int16Array(await read(state[frame%2],4*(order?n:count)));
         if(!order)return Float32Array.from(xy,x=>x/32767);
@@ -489,7 +504,8 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       }
       return {camera,tick,audit,frame:paced,step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
         neighborhoods:detail.map(p=>({root:p.root,nodes:p.nodes.length,edges:p.edgeCount})),
-        done:()=>queue.onSubmittedWorkDone(),destroy:()=>device.destroy(),
+        done:async()=>{assertOpen();await queue.onSubmittedWorkDone();assertOpen()},
+        destroy(){if(!closed){closed=true;device.onuncapturederror=null;ctx.unconfigure?.();device.destroy()}},
         info:{...stats,w,h,monochrome,queueDepth:2,vendor:adapter.info.vendor,arch:adapter.info.architecture,rest,rate,damping,opacity,charge,seedBlock}};
     }catch(e){device.destroy();throw e}
   }

@@ -63,3 +63,13 @@ for(const reorder of [false,true]){
   }
 }
 console.log('Every neighborhood shows exactly the unique internal non-loop pairs');
+(async()=>{
+  const canvas={width:320,height:200,getContext(){}};
+  const pairs=new Uint32Array([0,1]);
+  await assert.rejects(window.Tenra.networkGPU(canvas,0,pairs),RangeError);
+  await assert.rejects(window.Tenra.networkGPU(canvas,2,[0,1]),TypeError);
+  await assert.rejects(window.Tenra.networkGPU(canvas,2,pairs,{
+    consume:true,positions:new Float32Array(pairs.buffer)
+  }),/shared/);
+  await assert.rejects(window.Tenra.networkGPU(null,2,pairs),/canvas/);
+})().catch(e=>{console.error(e);process.exitCode=1});

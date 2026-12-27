@@ -15,5 +15,5 @@ function emit(file, contents) {
 const modules = ['force-viewer', 'offline-viewer', 'grid', 'tenra', 'atlas'];
 const bundle = '/*! Tenra | MIT | Copyright (c) 2026 Yilin Lu */\n' +
   modules.map(name => read(`assets/${name}.js`)).join('\n');
-const library = bundle + read('assets/network.js');
+const library = bundle + read('assets/network.js') + '\n(function(){\n' + read('assets/layout.js') + '\ninstallLayout(window.Tenra, window);\n})();\n';
 emit('tenra.js', library);

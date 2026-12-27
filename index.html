@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Draw interactive networks in JavaScript with Tenra. Explore the live example, installation guide, data formats, API reference, WebAssembly force layout and WebGPU workflows.">
+<title>Tenra · JavaScript graph visualization</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./site.css">
+<script defer src="./tenra.js"></script>
+<script defer src="./site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to documentation</a>
+<header><div class="bar">
+<button class="icon menu" id="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+<a class="brand" href="#overview"><img src="./mark.svg" alt="" width="31" height="31">Tenra <span>v0.2.0</span></a>
+<button id="search" aria-label="Search documentation" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>Search documentation</span><kbd>/</kbd></button>
+<a class="out" href="https://github.com/HarryLuUMN/tenra-gallery">Gallery ↗</a>
+<a class="icon" aria-label="Tenra on GitHub" href="https://github.com/HarryLuUMN/tenra"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.04c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.61-1.22-1.61-1-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.57 1.19 3.2.91.1-.71.38-1.19.7-1.47-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .92-.29 3.03 1.13a10.4 10.4 0 0 1 5.5 0c2.1-1.42 3.03-1.13 3.03-1.13.6 1.51.22 2.63.11 2.91.7.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.16-5.02 5.43.4.35.75 1.02.75 2.06v3.06c0 .29.2.63.76.52A11 11 0 0 0 12 1Z"/></svg></a>
+<button class="icon" id="theme" aria-label="Toggle color theme"><svg viewBox="0 0 24 24"><path class="moon" d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></svg></button>
+</div></header>
+<div class="layout">
+<nav id="nav" aria-label="Documentation">
+<b>Get started</b>
+<a href="#overview">Overview</a>
+<a href="#install">Installation</a>
+<a href="#data">Graph data</a>
+<a href="#frameworks">React &amp; Vue</a>
+<b>Graph API</b>
+<a href="#create">Create a graph</a>
+<a href="#style">Style &amp; interaction</a>
+<a href="#methods">Methods</a>
+<a href="#events">Events &amp; plugins</a>
+<b>Engine API</b>
+<a href="#render">render</a>
+<a href="#force">force</a>
+<a href="#layout">layoutGPU</a>
+<a href="#session">createLayoutGPU</a>
+<a href="#network">networkGPU</a>
+<a href="#indexing">adjacency &amp; indexGraph</a>
+<a href="#extensions">Atlas &amp; trees</a>
+<b>Resources</b>
+<a href="#limits">Limits &amp; troubleshooting</a>
+<a href="#migration">Migration</a>
+<a href="https://github.com/HarryLuUMN/tenra/tree/main/benchmarks">Benchmarks ↗</a>
+<a href="https://github.com/HarryLuUMN/tenra-gallery">Example gallery ↗</a>
+</nav>
+<main id="main">
+<section id="overview" class="hero">
+<div>
+<div class="kicker">Tenra <span>/</span> Documentation</div>
+<h1>Interactive graphs<br>in <em>JavaScript.</em></h1>
+<p>Draw a network from an edge list, drag nodes into place and run a force layout in the browser. Start with a few lines of code or control each GPU step.</p>
+<div class="actions"><a class="primary" href="#install">Get started <span>→</span></a> <a href="#create">API reference</a></div>
+</div>
+<figure>
+<div id="sample" role="img" aria-label="Interactive network of six connected communities"><noscript>Enable JavaScript to see the interactive graph.</noscript></div>
+<figcaption><span id="count">Live example</span>
+<button id="play">Run layout</button><button id="reset" aria-label="Reset example" title="Reset example"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button></figcaption>
+</figure>
+</section>
+<div class="content">
+<p class="note"><strong>Try it.</strong> Drag the background to pan or scroll over the graph to zoom. Drag a node to start the simulation. Reset restores the original coordinates.</p>
+<section id="install"><h2>Installation</h2>
+<p>Use a standalone script for an HTML page or import Tenra into a bundled application. Both paths use the same engine.</p>
+<h3>Browser script</h3>
+<p><a href="./tenra.js" download>Download tenra.js ↓</a> and save it beside an HTML file. Paste the complete example below into that file and open it in a browser.</p>
+<pre data-lang="HTML"><code>&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;div id="graph" style="height: 420px"&gt;&lt;/div&gt;
+&lt;script src="./tenra.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const xy = new Float32Array([0, 0, 1, 0, 0.5, 0.8, 1.5, 0.8])
+  const edges = new Uint32Array([0, 1, 1, 2, 2, 0, 2, 3])
+  const view = Tenra.render("graph", xy, edges, {
+    size: 1.8,
+    simulation: { autostart: false, distance: 80 }
+  })
+&lt;/script&gt;</code></pre>
+<h3>JavaScript modules</h3>
+<p>Install the tagged source directly from GitHub with Git and npm.</p>
+<pre data-lang="Terminal"><code>npm install github:HarryLuUMN/tenra#v0.2.0</code></pre>
+<p>Create a visible <code>&lt;div id="graph" style="height:420px"&gt;&lt;/div&gt;</code>. Run this module after the element mounts.</p>
+<pre><code>import { createGraph } from 'tenra'
+
+const graph = createGraph('#graph', {
+  nodes: [
+    { id: 'a', x: 0, y: 0, label: 'Ada' },
+    { id: 'b', x: 1, y: 0, label: 'Bea' },
+    { id: 'c', x: 0.5, y: 1, label: 'Cy' }
+  ],
+  edges: [
+    { source: 'a', target: 'b' },
+    { source: 'b', target: 'c' }
+  ],
+  style: { labels: true },
+  layout: { type: 'force', continuous: false }
+})
+await graph.ready
+graph.on('nodeClick', ({ id }) =&gt; console.log(id))</code></pre>
+<p>Call <code>graph.destroy()</code> when the component unmounts. The script build provides the factory as <code>window.Tenra.createGraph</code>. The named ESM export <code>Tenra</code> is a constructor.</p>
+</section>
+<section id="data"><h2>Graph data</h2>
+<p>For named entities, pass an array of node objects. Give each node a unique string or numeric <code>id</code>. Omit it to use the array index. Coordinates use pairs of finite numbers. Edge objects reference IDs through <code>source</code> and <code>target</code>.</p>
+<p>For larger graphs use typed arrays. They avoid allocating a JavaScript object per node. This example includes an isolated fourth node.</p>
+<pre><code>const data = {
+  positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+  edges: new Uint32Array([0, 1, 1, 2])
+}</code></pre>
+<table><thead><tr><th>Field</th><th>Format</th></tr></thead><tbody>
+<tr><td>positions</td><td>Interleaved x, y pairs. Use 2N values for N nodes. Regular views fit Cartesian coordinates with y pointing up. WebGPU expects normalized coordinates in [−1, 1] with y pointing down.</td></tr>
+<tr><td>nodeCount</td><td>Use a positive integer when supplying edges alone. Include all isolated vertices.</td></tr>
+<tr><td>edges</td><td>2M zero-based indices for M edges. Even with named nodes, typed endpoints use array indices. Supply each undirected edge once.</td></tr>
+</tbody></table>
+<p>Keep node IDs stable across edits. Both CSR builders preserve self-loops and parallel edges. A self-loop counts twice in its vertex’s adjacency list.</p>
+</section>
+<section id="frameworks"><h2>React &amp; Vue</h2>
+<p>Keep rendering on the client. Mount into an empty element larger than 72 CSS pixels in both directions and clean up on unmount. Each example creates one static network.</p>
+<h3>React</h3>
+<pre data-lang="JSX"><code>import { useEffect, useRef } from 'react'
+import { createGraph } from 'tenra'
+
+export function Network() {
+  const host = useRef(null)
+  useEffect(() =&gt; {
+    const graph = createGraph(host.current, {
+      positions: new Float32Array([0, 0, 1, 1]),
+      edges: new Uint32Array([0, 1])
+    })
+    graph.ready.catch(console.error)
+    return () =&gt; graph.destroy()
+  }, [])
+  return &lt;div ref={host} style={{ height: 400 }} /&gt;
+}</code></pre>
+<h3>Vue 3</h3>
+<pre data-lang="Vue"><code>&lt;script setup&gt;
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { createGraph } from 'tenra'
+
+const host = ref(null)
+let graph
+onMounted(() =&gt; {
+  graph = createGraph(host.value, {
+    positions: new Float32Array([0, 0, 1, 1]),
+    edges: new Uint32Array([0, 1])
+  })
+  graph.ready.catch(console.error)
+})
+onBeforeUnmount(() =&gt; graph?.destroy())
+&lt;/script&gt;
+&lt;template&gt;
+  &lt;div ref="host" style="height:400px"&gt;&lt;/div&gt;
+&lt;/template&gt;</code></pre>
+<h3>Optional adapters</h3>
+<p>With React 18+, import <code>useTenra</code> from <code>tenra/react</code>. Call <code>useTenra(host, options, onError?)</code> with a DOM ref and a stable options object. Memoize options to avoid creating a new graph on each render. The result is a mutable ref containing the graph.</p>
+<p>With Vue 3.3+, import <code>useTenra</code> from <code>tenra/vue</code>. Call <code>useTenra(host, optionsRef, onError?)</code> during setup to get a shallow ref to the graph. Both adapters destroy the graph on unmount and replace it when the options object changes.</p>
+</section>
+<section id="create"><div class="kicker">Graph API</div><h2>Create a graph</h2>
+<p><code>createGraph(target, options)</code> and <code>new Tenra(target, options)</code> create a managed viewer. Pass a CSS selector or an HTML element as the target. Set <a href="#data">graph data</a> directly on the options object. Wait for <code>graph.ready</code> before drawing or querying the graph.</p>
+<pre><code>import { Tenra } from 'tenra'
+
+const graph = new Tenra('#graph', {
+  positions: new Float32Array([0, 0, 1, 1, 2, 0]),
+  edges: new Uint32Array([0, 1, 1, 2]),
+  renderer: 'auto',
+  layout: { type: 'force', engine: 'auto', continuous: false }
+})
+await graph.ready
+await graph.step(10)
+console.log(graph.backend)</code></pre>
+<table><thead><tr><th>Option</th><th>Behavior</th></tr></thead><tbody>
+<tr><td>renderer</td><td><code>auto</code> uses WebGPU from one million nodes when the engine is also automatic. Set the engine explicitly to use WASM if a GPU is unavailable and memory permits. Request <code>canvas</code> for static views, <code>webgl2</code> for hardware drawing, <code>software</code> for software rasterization or <code>webgpu</code> for a density view.</td></tr>
+<tr><td>layout.type</td><td><code>static</code> by default. Use <code>force</code> for simulation and node dragging on regular views.</td></tr>
+<tr><td>layout.engine</td><td><code>auto</code>, <code>wasm</code> or <code>webgpu</code>. The GPU network uses its own solver and display model.</td></tr>
+<tr><td>layout.continuous</td><td>Set to <code>true</code> to start the force loop on mount. Defaults to false.</td></tr>
+<tr><td>layout.strength, distance</td><td>Repulsion and spring length for the <a href="#force">WASM solver</a>.</td></tr>
+<tr><td>network</td><td>Additional <a href="#network">networkGPU</a> options for a density view. Keep positions in the graph data. The viewer owns buffer management. Changing options that remount the GPU session resets its simulation. GPU resize uses CSS scaling and preserves the original drawing buffer.</td></tr>
+</tbody></table>
+</section>
+<section id="style"><h2>Style &amp; interaction</h2>
+<pre><code>await graph.setOptions({
+  style: {
+    background: '#ffffff',
+    nodeColor: '#4149db',
+    edgeColor: '#a1b4d2',
+    nodeSize: 1.5,
+    edgeWidth: 1,
+    labels: true,
+    arrows: true
+  },
+  interaction: { zoom: true, pan: true, drag: true, select: true }
+})</code></pre>
+<p>Use six-digit hex colors. <code>nodeSize</code> is a multiplier greater than 0 and at most 2. Use <code>label</code> on node objects for text. Arrows show input edge direction while springs still act on both endpoints. Labels and arrows add work to each redraw.</p>
+<p>All four interaction switches default to true. The WebGPU density view supports pan and zoom. Choose a regular view for picking, dragging individual nodes, selection, labels or arrows.</p>
+</section>
+<section id="methods"><h2>Methods</h2>
+<p><code>graph.backend</code> identifies the active renderer. <code>graph.running</code> indicates whether the simulation loop is running. Chain synchronous commands. Await methods marked <strong>async</strong> before using their results.</p>
+<table><thead><tr><th>Method</th><th>Effect</th></tr></thead><tbody>
+<tr><td>start(), stop(), restart()</td><td>Resume, pause or restart the force simulation.</td></tr>
+<tr><td>step(n = 1)</td><td><strong>async</strong> · Advance a force layout by n steps.</td></tr>
+<tr><td>zoom(factor), pan(dx, dy)</td><td>Multiply the zoom or move by a pixel delta.</td></tr>
+<tr><td>fit(), reset()</td><td>Fit the view or reset the camera.</td></tr>
+<tr><td>selectNode(id), focusNode(id)</td><td>Highlight or center a node. Clear selection with <code>selectNode(null)</code>.</td></tr>
+<tr><td>setData(data)</td><td><strong>async</strong> · Replace the graph with new nodes and edges.</td></tr>
+<tr><td>setOptions(options)</td><td><strong>async</strong> · Update the configuration.</td></tr>
+<tr><td>resize()</td><td><strong>async</strong> · Refresh the drawing area after a size change.</td></tr>
+<tr><td>getPositions(count?)</td><td><strong>async</strong> · Read coordinates into a Float32Array. These are unzoomed canvas coordinates with y pointing down.</td></tr>
+<tr><td>exportPNG()</td><td><strong>async</strong> · Get a PNG Blob of the view.</td></tr>
+<tr><td>destroy()</td><td>Stop animation and release the mounted view. Safe to call on unmount.</td></tr>
+</tbody></table>
+</section>
+<section id="events"><h2>Events &amp; plugins</h2>
+<p>Use <code>on(type, handler)</code> to subscribe. Remove the same function with <code>off(type, handler)</code>. Each handler receives an object with <code>type</code> and <code>graph</code>. Register lifecycle handlers right after creating the graph.</p>
+<table><thead><tr><th>Event</th><th>Additional fields</th></tr></thead><tbody>
+<tr><td>nodeClick, nodeHover, nodeDrag</td><td>Node <code>id</code> and index when available. A null hover ID means the pointer left the node.</td></tr>
+<tr><td>edgeClick</td><td>Edge index in the input.</td></tr>
+<tr><td>zoom</td><td>Current scale.</td></tr>
+<tr><td>ready, tick, destroy</td><td>Use the graph reference to inspect state.</td></tr>
+<tr><td>error</td><td>The underlying error. Also handle promises that reject.</td></tr>
+</tbody></table>
+<p>Pass a setup function to <code>use(plugin)</code>. Return a function to clean up resources when the graph is destroyed.</p>
+<pre><code>graph.use(g =&gt; {
+  const report = ({ id }) =&gt; console.log('Selected', id)
+  g.on('nodeClick', report)
+  return () =&gt; g.off('nodeClick', report)
+})</code></pre>
+</section>
+<section id="render"><div class="kicker">Engine API</div><h2>render</h2>
+<p><code>render(id, xy, edges, options?)</code> draws supplied positions and returns a view immediately. Pass the bare element ID, such as <code>'graph'</code>. Calling it again on the same container replaces the old view. Remount after a resize.</p>
+<table><thead><tr><th>Option</th><th>Default and use</th></tr></thead><tbody>
+<tr><td>background, nodeColor, edgeColor</td><td><code>#ffffff</code>, <code>#2563eb</code>, <code>#94a3b8</code>.</td></tr>
+<tr><td>colors</td><td>Optional Uint32Array with a packed <code>0xRRGGBB</code> per node. Uses software rendering.</td></tr>
+<tr><td>size, software</td><td>Size multiplier 1 in (0, 2]. Set software to true to bypass hardware acceleration.</td></tr>
+<tr><td>renderer, interactive, hideEdges</td><td>Select auto, canvas, webgl2 or software. Set interactive to false for custom controls or hideEdges to true to skip drawing links.</td></tr>
+<tr><td>simulation</td><td>Omit for fixed positions. Use true to start immediately or an object with <code>autostart</code>, <code>strength</code>, <code>distance</code> and <code>screenCoordinates</code>. Enable screen coordinates to skip initial fitting of simulation positions.</td></tr>
+</tbody></table>
+<p>Use <code>view.setCamera(scale, x, y)</code> for absolute zoom from 0.25 to 8 and pan in pixels. Reset with <code>(1, 0, 0)</code>. Call <code>view.redraw()</code> to repaint and <code>view.destroy()</code> to unmount.</p>
+<p>When enabled, <code>view.motion</code> exposes <code>start()</code>, <code>stop()</code>, <code>restart()</code>, <code>tick(n)</code> and a live <code>positions</code> array in screen coordinates. Use <code>pin(index, x, y)</code>, <code>reheat()</code> and <code>alpha</code> for manual control. The view wires pointer input to <code>grab(event)</code>, <code>move(event)</code> and <code>release()</code>.</p>
+</section>
+<section id="force"><h2>force</h2>
+<p><code>force(xy, edges, settings?)</code> copies your input into WebAssembly memory. Run it without a renderer to generate coordinates. The solver uses SIMD when available and falls back to scalar WASM.</p>
+<pre><code>import { force } from 'tenra'
+
+const sim = force(
+  new Float32Array([0, 0, 50, 20, 30, 40]),
+  new Uint32Array([0, 1, 1, 2]),
+  { distance: 60, centerX: 0, centerY: 0 }
+)
+sim.pin(0, 0, 0)
+sim.step(10)
+sim.release()
+const snapshot = sim.step(100).slice()</code></pre>
+<p>Default <code>strength</code> is 4000/N, <code>distance</code> is 100 and both center coordinates default to 0. Use nonnegative strength and distance. <code>step(n = 1)</code> returns the live <code>positions</code> array. Copy it to retain a frame. Only one node can be pinned at once. Read <code>alpha</code> to track cooling and call <code>reheat()</code> to reset it to 1.</p>
+</section>
+<section id="layout"><h2>layoutGPU</h2>
+<p><code>await layoutGPU(n, edges, options?)</code> computes a multilevel Fruchterman–Reingold layout and returns a new Float32Array. Choose this path for a single GPU computation. It releases the device after reading the final positions.</p>
+<pre><code>import { layoutGPU, render } from 'tenra'
+
+const edges = new Uint32Array([0, 1, 1, 2, 2, 0])
+const xy = await layoutGPU(3, edges, {
+  steps: 300, cutoff: 32, seed: 42
+})
+const view = render('graph', xy, edges)</code></pre>
+<p>Set <code>steps</code> to 1–10,000 and <code>seed</code> to an integer. Both cutoff values use a 256 × 256 grid. The default 32 limits extra near-field work to coarser levels. A cutoff of 256 retains it throughout.</p>
+</section>
+<section id="session"><h2>createLayoutGPU</h2>
+<p>Reuse a GPU device and its buffers across layout updates. A session accepts the same <code>cutoff</code> and <code>seed</code>, plus optional starting <code>positions</code>, <code>coolingSteps</code> (default 300) and an AbortSignal as <code>signal</code>. Initial coordinates and pinned values must be finite with absolute value below 32,768. Aborting closes the session.</p>
+<pre><code>import { createLayoutGPU } from 'tenra'
+
+const edges = new Uint32Array([0, 1, 1, 2, 2, 0])
+const session = await createLayoutGPU(3, edges)
+try {
+  session.pin(0, 0.25, 0.5)
+  await session.step(20)
+  session.release()
+  const xy = (await session.step(100)).slice()
+  console.log(xy)
+} finally {
+  session.destroy()
+}</code></pre>
+<p>Await each <code>step(n = 1)</code> or <code>read()</code> before starting another. Both return the reusable <code>positions</code> array. Steps accept counts from 1 to 10,000. Inspect <code>iteration</code> and <code>temperature</code>. Call <code>reheat()</code> to reset cooling while preserving the iteration count.</p>
+</section>
+<section id="network"><h2>networkGPU</h2>
+<p><code>await networkGPU(canvas, n, edges, options?)</code> keeps the simulation on the GPU. The overview aggregates visible nodes into pixels and draws sampled edges. Every edge contributes to spring forces even when hidden. Long-range repulsion uses up to 4,096 source samples.</p>
+<pre><code>import { networkGPU } from 'tenra'
+
+const canvas = document.createElement('canvas')
+canvas.width = 1200
+canvas.height = 800
+document.body.append(canvas)
+
+const edges = new Uint32Array([0, 1, 1, 2, 2, 0, 2, 3])
+const view = await networkGPU(canvas, 4, edges, {
+  neighborhoods: 1, monochrome: true
+})
+for (let i = 0; i &lt; 64; i++) await view.step()
+view.select(0)
+await view.fit()
+view.redraw()
+await view.done()</code></pre>
+<p>On teardown, stop scheduling frames and call <code>view.destroy()</code>. Remove a canvas you created yourself.</p>
+<h3>Network options</h3>
+<table><thead><tr><th>Option</th><th>Default and use</th></tr></thead><tbody>
+<tr><td>positions, seedBlock</td><td>Optional Float32Array of normalized coordinates in [−1, 1]. Positions are stored as signed normalized 16-bit pairs. With generated coordinates, seedBlock defaults to 0.</td></tr>
+<tr><td>rest, rate, damping, charge</td><td>Spring length 0.03, integration rate 0.14, damping 0.82 and charge 0.018. Each accepts values in [0, 1].</td></tr>
+<tr><td>monochrome, opacity</td><td>Color by default. Edge opacity defaults to 0.035, in [0, 1].</td></tr>
+<tr><td>edgeBudget</td><td>32,768 overview edges by default. Use 0 to skip drawing them.</td></tr>
+<tr><td>neighborhoods</td><td>0–16 local samples of up to 64 vertices each. Defaults to 0.</td></tr>
+<tr><td>reorder</td><td>Automatic for large graphs with many long index jumps. Set a boolean to override breadth-first reordering.</td></tr>
+<tr><td>consume</td><td>False by default. Enabling this allows the worker to transfer the input buffer. All views of that buffer can become detached.</td></tr>
+</tbody></table>
+<h3>Network view</h3>
+<table><thead><tr><th>Member</th><th>Effect</th></tr></thead><tbody>
+<tr><td>select(i), fit(), redraw()</td><td>Select a sample by index or use null for the overview. Await fit, then redraw without advancing the solver.</td></tr>
+<tr><td>step(), frame(callback?)</td><td>Await step for simulation only. Await frame for a draw and update. Supply a callback to observe GPU completion.</td></tr>
+<tr><td>done()</td><td>Wait for submitted GPU work. Awaiting a frame alone may leave work in flight.</td></tr>
+<tr><td>positionsAt(count)</td><td>Read the first count vertices in original ID order. Reordered graphs may require a full readback.</td></tr>
+<tr><td>camera, neighborhoods, info</td><td>Mutable camera buffer, sample summaries and graph, timing and device metadata.</td></tr>
+<tr><td>audit(), tick()</td><td>Advanced diagnostics. Awaiting audit advances one step and returns density and movement checks. A raw tick submits work without frame pacing.</td></tr>
+</tbody></table>
+<p>See the <a href="https://github.com/HarryLuUMN/tenra/tree/main/benchmarks/network">recorded 100M-node experiment</a> for the difference between layout updates, density drawing and local neighborhood rendering.</p>
+</section>
+<section id="indexing"><h2>adjacency &amp; indexGraph</h2>
+<p><code>adjacency(n, edges)</code> packs a bidirectional compressed sparse row (CSR) graph into one Uint32Array. Its first N + 1 entries are offsets into the remaining 2M neighbor entries.</p>
+<pre><code>import { adjacency, indexGraph } from 'tenra'
+
+const edges = new Uint32Array([0, 1, 1, 2])
+const csr = adjacency(3, edges)
+const offsets = csr.subarray(0, 4)
+const ids = csr.subarray(4)
+console.log(ids.subarray(offsets[1], offsets[2])) // [0, 2]
+
+const graph = indexGraph(3, edges, 32768, false, 1)
+console.log(graph.stats, graph.samples)</code></pre>
+<p><code>indexGraph(n, edges, budget = 32768, reorder = false, neighborhoods = 0)</code> creates separate <code>offsets</code> and <code>ids</code> arrays. It also returns <code>hubs</code> for degree above 32, sampled <code>lines</code>, <code>samples</code> of local neighborhoods, <code>stats</code> and an optional <code>order</code> mapping from the new indices to the input IDs. Use <code>stats.heavy</code> and <code>stats.displayEdges</code> for valid counts. Empty buffers can have padding.</p>
+</section>
+<section id="extensions"><h2>Atlas &amp; trees</h2>
+<p>These specialized APIs encode specific graph structures. For arbitrary edge lists use <a href="#render">render</a> or <a href="#network">networkGPU</a>.</p>
+<h3>Starweave</h3>
+<p><code>atlas(canvas, palette)</code> uses WebGL2 with floating-point render targets. Pass RGB triples between 0 and 1. Call <code>load(n, base, targets, starts)</code> with padded textures of 2,048 columns. Each node has x, y, community and brightness in a Float32Array, plus two target IDs in a Uint32Array. Supply community boundaries as starts.</p>
+<p>Replace absolute coordinates with <code>setPositions(xy, base)</code>. Draw with <code>frame(camera, clock, pointer, wave, showEdges, scale)</code>. Pick a node with <code>pick(x, y, radius)</code>, returning −1 for a miss. <code>positions()</code> reads back padded displacement and velocity values. <code>check()</code> checks WebGL state. See the <a href="https://github.com/HarryLuUMN/tenra-gallery/blob/main/assets/templates/starweave.html">complete Starweave implementation</a>.</p>
+<h3>Implicit binary trees</h3>
+<p>Import <code>treeGPU</code> and <code>mountTree</code> from <code>tenra/tree</code>. Each accepts 2–100,000,000 vertices subject to memory and device limits.</p>
+<p><code>await mountTree(element, n, { fullEdges: true })</code> replaces the contents of an element with an interactive 1200 × 800 canvas. The view exposes <code>camera</code> and <code>close()</code>. For manual control, <code>await treeGPU(canvas, n, options)</code> returns <code>tick()</code>, <code>frame()</code>, <code>done()</code>, <code>audit()</code>, <code>verify()</code>, <code>destroy()</code>, <code>camera</code> and <code>info</code>. Use <code>fullEdges: false</code> to reduce edge drawing.</p>
+</section>
+<section id="limits"><div class="kicker">Resources</div><h2>Limits &amp; troubleshooting</h2>
+<p>Call <code>capabilities()</code> for the <code>canvas</code>, <code>webgl2</code>, <code>webgpu</code>, <code>wasm</code> and <code>worker</code> flags. WebGPU exposure alone cannot guarantee that an adapter, device or large buffer will be available. Catch initialization errors and offer a smaller view.</p>
+<table><thead><tr><th>Symptom</th><th>What to check</th></tr></thead><tbody>
+<tr><td>Empty canvas</td><td>Mount after the element is visible. Confirm the CSS dimensions, finite coordinates and endpoint range. Set explicit width and height on raw GPU canvases.</td></tr>
+<tr><td>WebGPU unavailable</td><td>Serve over HTTPS or localhost. Verify browser hardware acceleration and adapter support. For a small graph, fall back to <a href="#force">force</a> and <a href="#render">render</a>.</td></tr>
+<tr><td>Out of memory</td><td>The WASM force engine limits working memory to roughly 2 GiB. Grid layout and adjacency accept up to 8,388,480 nodes. The network path accepts up to 100 million. Actual limits can be much lower.</td></tr>
+<tr><td>GPU buffer limit</td><td>For networkGPU, both maximum buffer and storage binding sizes must cover at least max(4 × (N + 1), 8 × M, 4 × width × height, 262144) bytes. This is a per-buffer requirement. Total memory is higher.</td></tr>
+<tr><td>Deployment restrictions</td><td>Check your content security policy for WebAssembly compilation and blob workers. Large network indexing can run in a worker. Test on the deployment origin.</td></tr>
+</tbody></table>
+</section>
+<section id="migration"><h2>Migration</h2>
+<p>Existing script users can keep calling <code>Tenra.render</code>, <code>Tenra.force</code>, <code>Tenra.layoutGPU</code> and <code>Tenra.networkGPU</code>. Applications using internal globals should switch from <code>LargeGraphsForce.create</code> to <code>force</code> and use <code>createLayoutGPU</code> for persistent layouts. Benchmark generators and demo defaults live outside the package API.</p>
+<p><a href="https://github.com/HarryLuUMN/tenra-gallery">Browse the gallery ↗</a> for standalone examples, Jupyter notebooks and the library comparison.</p>
+</section>
+<footer>Tenra · MIT license <a href="#overview">Back to top ↑</a></footer>
+</div>
+</main>
+</div>
+<dialog id="finder" aria-label="Search documentation">
+<form method="dialog"><input type="search" placeholder="Search documentation…" aria-label="Search documentation" autocomplete="off"><button aria-label="Close search">Esc</button></form>
+<div id="results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>

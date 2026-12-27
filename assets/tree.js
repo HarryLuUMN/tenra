@@ -376,10 +376,10 @@ fn stroke(a:vec2i,b:vec2i) {
       cam[2]=scale;
       schedule();
     },{passive:false,signal});
-    window.addEventListener('keydown',e=>{
+    globalThis.addEventListener('keydown',e=>{
       if(e.code==='Space'&&!e.repeat){e.preventDefault();paused=!paused;if(!paused)schedule()}
     },{signal});
-    window.addEventListener('pagehide',close,{once:true,signal});
+    globalThis.addEventListener('pagehide',close,{once:true,signal});
     schedule();
     return {close,camera:cam};
   }

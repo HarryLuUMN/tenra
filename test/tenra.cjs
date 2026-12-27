@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {createCanvas}=require('@napi-rs/canvas');
 global.window={};
-require('../tenra.js');
+window.Tenra=require('../tenra.js');
 const T=window.Tenra;
 const xy=new Float32Array([0,0,1,1,0,1]),edges=new Uint32Array([0,1,1,2]);
 const stages=[];

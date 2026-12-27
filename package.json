@@ -1,15 +1,112 @@
 {
   "name": "tenra",
-  "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "Interactive network visualization with WebAssembly force layouts, WebGL2 rendering and WebGPU simulation.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HarryLuUMN/tenra.git"
+  },
+  "homepage": "https://harryluumn.github.io/tenra/",
+  "bugs": "https://github.com/HarryLuUMN/tenra/issues",
+  "keywords": [
+    "graph",
+    "network",
+    "visualization",
+    "webgpu",
+    "webgl",
+    "wasm",
+    "force-directed"
+  ],
+  "main": "./tenra.js",
+  "module": "./tenra.mjs",
+  "types": "./tenra.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./tenra.d.mts",
+        "default": "./tenra.mjs"
+      },
+      "require": {
+        "types": "./tenra.d.ts",
+        "default": "./tenra.js"
+      }
+    },
+    "./force": {
+      "import": {
+        "types": "./entries/force.d.mts",
+        "default": "./entries/force.mjs"
+      },
+      "require": {
+        "types": "./entries/force.d.cts",
+        "default": "./entries/force.cjs"
+      }
+    },
+    "./layout": {
+      "import": {
+        "types": "./entries/layout.d.mts",
+        "default": "./entries/layout.mjs"
+      },
+      "require": {
+        "types": "./entries/layout.d.cts",
+        "default": "./entries/layout.cjs"
+      }
+    },
+    "./graph": {
+      "import": {
+        "types": "./entries/graph.d.mts",
+        "default": "./entries/graph.mjs"
+      },
+      "require": {
+        "types": "./entries/graph.d.cts",
+        "default": "./entries/graph.cjs"
+      }
+    },
+    "./webgpu": {
+      "import": {
+        "types": "./entries/webgpu.d.mts",
+        "default": "./entries/webgpu.mjs"
+      },
+      "require": {
+        "types": "./entries/webgpu.d.cts",
+        "default": "./entries/webgpu.cjs"
+      }
+    },
+    "./tree": {
+      "import": {
+        "types": "./entries/tree.d.mts",
+        "default": "./entries/tree.mjs"
+      },
+      "require": {
+        "types": "./entries/tree.d.cts",
+        "default": "./entries/tree.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "tenra.js",
+    "tenra.mjs",
+    "tenra.d.ts",
+    "tenra.d.mts",
+    "entries/"
+  ],
   "scripts": {
     "build": "node scripts/build.cjs",
     "test": "node test/packed.cjs && node test/offline-raster.cjs && node test/force.cjs && node test/tenra.cjs && node test/atlas.cjs && node test/grid.cjs && node test/network.cjs && node test/layout.cjs && node test/viewer.cjs",
     "check:build": "node scripts/build.cjs --check",
-    "check:results": "python3 benchmarks/network/verify.py && python3 benchmarks/tree/verify.py && python3 benchmarks/compare/analyze.py && python3 benchmarks/gpu-grid/analyze.py"
+    "check:results": "python3 benchmarks/network/verify.py && python3 benchmarks/tree/verify.py && python3 benchmarks/compare/analyze.py && python3 benchmarks/gpu-grid/analyze.py",
+    "check:types": "tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext test/types.mts test/types.cts",
+    "check:package": "node test/package.cjs",
+    "check": "npm run check:build && npm test && npm run check:types && npm run check:package",
+    "prepack": "npm run check:build"
   },
   "devDependencies": {
-    "@napi-rs/canvas": "0.1.97"
+    "typescript": "5.9.3",
+    "playwright-core": "1.62.1",
+    "@napi-rs/canvas": "0.1.97",
+    "@types/react": "19.2.14",
+    "react": "19.2.4",
+    "vue": "3.5.22"
   }
 }

@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 global.window={Tenra:{}};
-require('../tenra.js');
+window.Tenra=require('../tenra.js');
 assert.equal(typeof window.Tenra.networkGPU,'function');
 require('../benchmarks/network/fixture.js');
 const {indexGraph,networkFixture}=window.Tenra;

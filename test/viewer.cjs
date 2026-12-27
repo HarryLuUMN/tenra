@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {createCanvas} = require('@napi-rs/canvas');
 global.window = {};
-require('../tenra.js');
+window.Tenra=require('../tenra.js');
 const T = window.Tenra;
 const div = () => ({
   clientWidth: 500, clientHeight: 380, style: {}, children: [],

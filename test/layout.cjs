@@ -4,7 +4,7 @@ global.window = {};
 global.GPUBufferUsage = {UNIFORM: 1, COPY_DST: 2, COPY_SRC: 4, STORAGE: 8, MAP_READ: 16};
 global.GPUShaderStage = {COMPUTE: 1};
 global.GPUMapMode = {READ: 1};
-require('../tenra.js');
+window.Tenra=require('../tenra.js');
 const {createLayoutGPU} = window.Tenra;
 const edges = new Uint32Array([0, 1]);
 const noop = () => {};

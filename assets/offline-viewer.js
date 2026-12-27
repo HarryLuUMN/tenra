@@ -235,7 +235,7 @@
     function paint(zoom,x,y) {
       // Magnified strokes need subpixel coverage. Allocate the detail
       // renderer only on demand and retain the original pointer surface.
-      if(zoom>=2 && w*h<=4000000 && Math.max(w,h)<=4096){
+      if(!style.canvasOnly && zoom>=2 && w*h<=4000000 && Math.max(w,h)<=4096){
         if(!triedGL)prepareDetail();
         if(!detail && kernel())detail=wasmCanvas(ctx,kernel(),xy,links,style,null,radius/2.4);
         if(detail){
@@ -282,7 +282,7 @@
       ctx.drawImage(cache,x,y);
       return true;
     }
-    return {paint,shift};
+    return {paint,shift,dispose(){detail?.dispose?.()}};
   }
 
   // Each edge instance fetches its two positions. The strip covers one pixel
@@ -404,7 +404,7 @@
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
       return true;
     }
-    return {paint,shift};
+    return {paint,shift,dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}};
   }
 
   function wasmCanvas(ctx,module,xy,links,style,colors,size) {
@@ -506,7 +506,7 @@
     if (colors && (!(colors instanceof Uint32Array) || colors.length !== n)) throw new RangeError("Invalid colors");
     for (const c of [background, nodeColor, edgeColor]) if (rgb(c) === null) throw new TypeError("Expected #RRGGBB");
     if (!Number.isFinite(size) || size <= 0 || size > 2) throw new RangeError("Expected 0 < size <= 2");
-    const root = document.getElementById(rootId);
+    const root = typeof rootId==="string" ? document.getElementById(rootId) : rootId;
     const stage = root && root.querySelector(".large-graphs-jl-stage");
     if (!stage) return null;
     const width = Math.max(1, Math.round(stage.clientWidth || stage.getBoundingClientRect().width || 1));
@@ -527,17 +527,23 @@
       c.style.cssText="width:100%;height:100%;touch-action:none;display:block";
       return c;
     }
-    let canvas=surface(),engine,gpu=false;
-    if(!colors && Math.min(width,height)>72 && typeof Path2D!=="undefined" && !options.software){
-      if(!style.live && n+links.length/2<12000){
-        engine=batchCanvas(canvas,xy,links,style);
-      }else if(typeof WebGL2RenderingContext!=="undefined"){
-        try{engine=graphGL(canvas,xy,links,style)}catch(_){engine=null}
+    const drawn=options.hideEdges?new Uint32Array(0):links;
+    const renderer=options.renderer??(options.software?'software':'auto');
+    if(!['canvas','webgl2','software','auto'].includes(renderer))throw RangeError('Unknown renderer');
+    let canvas=surface(),engine,gpu=false,backend='software';
+    if(!colors && Math.min(width,height)>72 && typeof Path2D!=="undefined" && renderer!=='software'){
+      if(!style.live && (renderer==='canvas'||(renderer==='auto'&&n+drawn.length/2<12000))){
+        engine=batchCanvas(canvas,xy,drawn,{...style,canvasOnly:renderer==='canvas'});
+        if(engine)backend='canvas';
+      }else if(renderer!=='canvas'&&typeof WebGL2RenderingContext!=="undefined"){
+        try{engine=graphGL(canvas,xy,drawn,style)}catch(_){engine=null}
         gpu=!!engine;
+        if(gpu)backend='webgl2';
       }
       if(!engine)canvas=surface();
     }
     if(!engine){
+      if(renderer==='webgl2'||renderer==='canvas')throw Error('Requested renderer unavailable for this graph: '+renderer);
       const module = kernel();
       if (!module || width*height>4000000 || Math.max(width,height)>4096 || Math.min(width,height)<=72) {
         const hex = c => "#" + (c&0xffffff).toString(16).padStart(6,"0");
@@ -548,7 +554,7 @@
       }
       const ctx=canvas.getContext("2d",{willReadFrequently:true});
       if(!ctx)return null;
-      engine=wasmCanvas(ctx,module,xy,links,style,colors,size);
+      engine=wasmCanvas(ctx,module,xy,drawn,style,colors,size);
     }
     stage.innerHTML="";
     stage.appendChild(canvas);
@@ -580,34 +586,39 @@
          engine.shift(dx,dy,!cached)){cached=true;return}
       paint(false);
     }
+    const listeners=new AbortController();
+    const listen=(name,fn,opts)=>canvas.addEventListener(name,fn,{...opts,signal:listeners.signal});
     if(gpu){
-      canvas.addEventListener("webglcontextlost",e=>e.preventDefault());
-      canvas.addEventListener("webglcontextrestored",()=>{
-        const restored=graphGL(canvas,xy,links,style);
+      listen("webglcontextlost",e=>e.preventDefault());
+      listen("webglcontextrestored",()=>{
+        const restored=graphGL(canvas,xy,drawn,style);
         if(restored){engine=restored;draw()}
       });
     }
-    canvas.addEventListener("wheel",e=>{
-      e.preventDefault();
-      setCamera(zoom*(e.deltaY>0?.92:1.08),panX,panY);
-    },{passive:false});
-    canvas.addEventListener("pointerdown",e=>{
-      canvas.setPointerCapture(e.pointerId);
-      drag=motion?.grab(e) ? null : [e.clientX-panX,e.clientY-panY];
-    });
-    canvas.addEventListener("pointermove",e=>{
-      if(!motion?.move(e) && drag)setCamera(zoom,e.clientX-drag[0],e.clientY-drag[1]);
-    });
-    function release(){drag=null;motion?.release()}
-    canvas.addEventListener("pointerup",release);
-    canvas.addEventListener("pointercancel",release);
-    canvas.addEventListener("lostpointercapture",release);
+    if(options.interactive!==false){
+      listen("wheel",e=>{
+        e.preventDefault();
+        setCamera(zoom*(e.deltaY>0?.92:1.08),panX,panY);
+      },{passive:false});
+      listen("pointerdown",e=>{
+        canvas.setPointerCapture(e.pointerId);
+        drag=motion?.grab(e) ? null : [e.clientX-panX,e.clientY-panY];
+      });
+      listen("pointermove",e=>{
+        if(!motion?.move(e) && drag)setCamera(zoom,e.clientX-drag[0],e.clientY-drag[1]);
+      });
+      function release(){drag=null;motion?.release()}
+      listen("pointerup",release);
+      listen("pointercancel",release);
+      listen("lostpointercapture",release);
+    }
     draw();
-    return {redraw:draw,setCamera,motion};
+    return {redraw:draw,setCamera,motion,canvas,projection:{cx,cy,fit},backend,
+      dispose(){listeners.abort();motion?.stop();engine.dispose?.()}};
   }
 
   function render(rootId, supplied, fallback = false) {
-    const root = document.getElementById(rootId);
+    const root = typeof rootId==="string" ? document.getElementById(rootId) : rootId;
     if (!root) {
       return null;
     }

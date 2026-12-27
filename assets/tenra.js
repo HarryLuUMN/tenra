@@ -2,7 +2,7 @@
   'use strict';
   const active=new WeakMap();
   function render(id,positions,edges,options={}){
-    const root=document.getElementById(id);
+    const root=typeof id==='string'?document.getElementById(id):id;
     if(!root)throw new Error('Missing graph container: '+id);
     if(root.clientWidth<=72||root.clientHeight<=72)throw new RangeError('Provide a visible container larger than 72px in each dimension');
     const stage=document.createElement('div');
@@ -12,12 +12,17 @@
     root.prepend(stage);
     let view;
     try{
-      view=window.LargeGraphsOffline.renderBuffers(id,positions,edges,options);
+      view=window.LargeGraphsOffline.renderBuffers(root,positions,edges,options);
       if(!view?.setCamera || (options.simulation&&!view.motion))
         throw new Error('Unsupported canvas configuration. Try a smaller viewport or enable WebGL2.');
     }catch(error){stage.remove();throw error;}
     previous?.destroy();
+    const dispose=view.dispose;
+    let destroyed=false;
     view.destroy=()=>{
+      if(destroyed)return;
+      destroyed=true;
+      dispose?.();
       view.motion?.stop();
       stage.remove();
       if(active.get(root)===view)active.delete(root);
@@ -56,6 +61,7 @@
     if(!Number.isSafeInteger(steps)||steps<1||steps>10000||![32,256].includes(cutoff)||!Number.isInteger(seed))
       throw new RangeError('Invalid layout parameters');
     const csr=adjacency(n,edges);
+    if(typeof navigator==='undefined')throw Error('WebGPU unavailable');
     const adapter=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
     if(!adapter)throw new Error('WebGPU unavailable');
     const device=await adapter.requestDevice(),allocated=[];

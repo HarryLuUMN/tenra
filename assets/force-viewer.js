@@ -101,6 +101,7 @@
     function release(){drag=-1;sim.release()}
     if(settings.autostart!==false)start();
     return {positions:sim.positions,grab,move,release,start,stop,
+      pin:sim.pin,reheat:sim.reheat,get alpha(){return sim.alpha},
       restart(){sim.reheat();start()},tick(k=1){sim.step(k);draw()}};
   }
   window.LargeGraphsForce={create,attach};

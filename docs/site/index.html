@@ -350,7 +350,7 @@ console.log(graph.stats, graph.samples)</code></pre>
 <table><thead><tr><th>Symptom</th><th>What to check</th></tr></thead><tbody>
 <tr><td>Empty canvas</td><td>Mount after the element is visible. Confirm the CSS dimensions, finite coordinates and endpoint range. Set explicit width and height on raw GPU canvases.</td></tr>
 <tr><td>WebGPU unavailable</td><td>Serve over HTTPS or localhost. Verify browser hardware acceleration and adapter support. For a small graph, fall back to <a href="#force">force</a> and <a href="#render">render</a>.</td></tr>
-<tr><td>Out of memory</td><td>The WASM force engine limits working memory to roughly 2 GiB. Grid layout and adjacency accept up to 8,388,480 nodes. The network path accepts up to 100 million. Actual limits can be much lower.</td></tr>
+<tr><td>Out of memory</td><td>The WASM force engine limits working memory to roughly 2 GiB. Grid layout and adjacency accept up to 8,388,480 nodes. The network path accepts up to 200 million. Actual limits can be much lower.</td></tr>
 <tr><td>GPU buffer limit</td><td>For networkGPU, both maximum buffer and storage binding sizes must cover at least max(4 × (N + 1), 8 × M, 4 × width × height, 262144) bytes. This is a per-buffer requirement. Total memory is higher.</td></tr>
 <tr><td>Deployment restrictions</td><td>Check your content security policy for WebAssembly compilation and blob workers. Large network indexing can run in a worker. Test on the deployment origin.</td></tr>
 </tbody></table>

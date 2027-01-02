@@ -1601,7 +1601,7 @@ window.TenraGrid={prepare};
 
   function indexGraph(n,edges,budget=32768,reorder=false,neighborhoods=0) {
     const threshold=32;
-    if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
+    if(!Number.isSafeInteger(n)||n<1||n>200000000)throw RangeError('Expected 1 to 200,000,000 nodes');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
     if(!Number.isSafeInteger(budget)||budget<0)throw RangeError('Invalid edge display budget');
     if(!Number.isInteger(neighborhoods)||neighborhoods<0||neighborhoods>16)throw RangeError('Expected 0 to 16 neighborhoods');
@@ -1686,7 +1686,7 @@ window.TenraGrid={prepare};
   }
 
   async function prepare(n,edges,budget,reorder,consume,neighborhoods){
-    if(n<1000000||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder,neighborhoods);
+    if(n<1000000||edges.buffer.byteLength>0x7fffffff||typeof Worker==='undefined')return indexGraph(n,edges,budget,reorder,neighborhoods);
     const body='const indexGraph='+indexGraph.toString()+';'+`
       onmessage=({data})=>{
         try{
@@ -1865,12 +1865,12 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
   async function networkGPU(canvas,n,edges,opt={}) {
     if(!canvas?.getContext || !Number.isInteger(canvas.width) || !Number.isInteger(canvas.height) ||
        canvas.width<1 || canvas.height<1)throw TypeError('Expected a sized canvas');
-    if(!Number.isSafeInteger(n)||n<1||n>100000000)throw RangeError('Expected 1 to 100,000,000 nodes');
+    if(!Number.isSafeInteger(n)||n<1||n>200000000)throw RangeError('Expected 1 to 200,000,000 nodes');
     if(!(edges instanceof Uint32Array)||edges.length%2)throw TypeError('Expected Uint32Array endpoint pairs');
     if(opt.consume && opt.positions?.buffer===edges.buffer)throw TypeError('Cannot transfer a buffer shared with positions');
     const w=canvas.width,h=canvas.height;
     const {positions,monochrome=false,edgeBudget=32768,rest=0.03,rate=0.14,damping=0.82,opacity=0.035,charge=0.018,seedBlock=0}=opt;
-    if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>100000000)throw RangeError('Invalid seed block');
+    if(!Number.isInteger(seedBlock)||seedBlock<0||seedBlock>200000000)throw RangeError('Invalid seed block');
     if(![rest,rate,damping,opacity,charge].every(x=>Number.isFinite(x)&&x>=0&&x<=1))throw RangeError('Invalid force or opacity');
     if(positions&&(!(positions instanceof Float32Array)||positions.length!==n*2))throw TypeError('Expected Float32Array of xy pairs');
     const adapter=await globalThis.navigator?.gpu?.requestAdapter({powerPreference:'high-performance'});
@@ -1906,12 +1906,24 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
       ctx.configure({device,format,alphaMode:'opaque'});
       const B=GPUBufferUsage;
       const alloc=(size,usage=B.STORAGE|B.COPY_SRC|B.COPY_DST)=>device.createBuffer({size,usage});
+      async function uploadLarge(data){
+        if(data.byteLength>0x7fffffff){
+          const b=alloc(data.byteLength,B.STORAGE|B.COPY_DST);
+          const chunk=16*1024*1024;
+          for(let i=0;i<data.length;i+=chunk){
+            queue.writeBuffer(b,i*4,data.subarray(i,i+chunk));
+            await queue.onSubmittedWorkDone();
+          }
+          return b;
+        }
+        return upload(data);
+      }
       function upload(data){
         const b=device.createBuffer({size:data.byteLength,usage:B.STORAGE,mappedAtCreation:true});
         new Uint32Array(b.getMappedRange()).set(data);
         b.unmap();return b;
       }
-      const rows=upload(graph.offsets),cols=upload(graph.ids),hubs=upload(graph.hubs),lines=upload(graph.lines);
+      const rows=upload(graph.offsets),cols=await uploadLarge(graph.ids),hubs=upload(graph.hubs),lines=await uploadLarge(graph.lines);
       graph=null;
       const state=[alloc(n*4),alloc(n*4)],bins=alloc(w*h*4),visits=alloc(262144),params=alloc(48,B.UNIFORM|B.COPY_DST);
       const module=device.createShaderModule({code:kernel(n,w,h,stats.heavy,charge,seedBlock,monochrome)});
@@ -2663,8 +2675,8 @@ function installViewer(T, env) {
 
   function dataFor({nodes, positions, nodeCount, edges = new Uint32Array()}) {
     const n = nodeCount ?? nodes?.length ?? positions?.length / 2;
-    if (!Number.isSafeInteger(n) || n < 1 || n > 100000000)
-      throw new RangeError('Supply between 1 and 100,000,000 nodes');
+    if (!Number.isSafeInteger(n) || n < 1 || n > 200000000)
+      throw new RangeError('Supply between 1 and 200,000,000 nodes');
     if (positions !== undefined && (!(positions instanceof Float32Array) || positions.length !== 2*n))
       throw new TypeError('Expected two Float32 coordinates per node');
     let ids, index, labels;

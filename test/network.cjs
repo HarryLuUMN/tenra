@@ -4,6 +4,9 @@ window.Tenra=require('../tenra.js');
 assert.equal(typeof window.Tenra.networkGPU,'function');
 require('../benchmarks/network/fixture.js');
 const {indexGraph,networkFixture}=window.Tenra;
+assert.throws(()=>indexGraph(200000001,new Uint32Array()),RangeError);
+assert.throws(()=>indexGraph(200000000,new Uint32Array(1)),TypeError);
+assert.throws(()=>networkFixture(200000001,"hubs"),RangeError);
 function check(n,edges) {
   const {offsets,ids,hubs,stats}=indexGraph(n,edges);
   const adj=Array.from({length:n},()=>[]);

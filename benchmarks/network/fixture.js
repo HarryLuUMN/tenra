@@ -1,7 +1,7 @@
 (function(Tenra){
   'use strict';
   function networkFixture(n,kind='community',seed=42){
-    if(!Number.isInteger(n)||n<1024||n>100000000)throw RangeError('Expected 1024 to 100M nodes');
+    if(!Number.isInteger(n)||n<1024||n>200000000)throw RangeError('Expected 1024 to 200M nodes');
     let state=seed;
     const rand=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296};
     const m=kind==='hubs'?2*n:kind==='random'?n:n+Math.floor(n/4);
@@ -33,6 +33,7 @@
     return edges;
   }
   Tenra.createFixture=async (n,kind)=>{
+    if(n*16>0x7fffffff)return networkFixture(n,kind);
     const code=networkFixture.toString()+`
       self.onmessage=({data})=>{
         try{

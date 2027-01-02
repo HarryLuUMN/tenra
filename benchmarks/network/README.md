@@ -149,7 +149,7 @@ async function draw() {
 requestAnimationFrame(draw)
 ```
 
-Supply `edges` as a flat `Uint32Array` of zero-based endpoint pairs. Include isolated vertices in `vertexCount`. Stop scheduling frames before calling `view.destroy()`. This experimental WebGPU path requires room for the graph in memory. The node limit is 100 million. The largest individual buffer must fit both device storage binding and buffer limits.
+Supply `edges` as a flat `Uint32Array` of zero-based endpoint pairs. Include isolated vertices in `vertexCount`. Stop scheduling frames before calling `view.destroy()`. This experimental WebGPU path requires room for the graph in memory. The node limit is 200 million. Edge buffers above 2 GiB use synchronous indexing to avoid browser transfer limits. At 400 million edges, allow 3.2 GB per storage binding and expect a pause during loading. The largest individual buffer must fit both device storage binding and buffer limits.
 
 The solver reads both directions of each edge, averages Hooke forces by degree and applies damped Verlet integration. Compressed coordinates are signed normalized 16-bit pairs on a bounded domain. Rest length is 0.03. A stretched link attracts and a compressed link repels. There is no all-pairs charge. Loops contribute zero force and two incidences. Parallel edges retain multiplicity. Each vertex deposits a density count when in the viewport. By default up to 32,768 input links are stroked at regular index intervals. Set edgeBudget to choose another display limit independently from physics.
 

@@ -8,8 +8,8 @@ function installViewer(T, env) {
 
   function dataFor({nodes, positions, nodeCount, edges = new Uint32Array()}) {
     const n = nodeCount ?? nodes?.length ?? positions?.length / 2;
-    if (!Number.isSafeInteger(n) || n < 1 || n > 100000000)
-      throw new RangeError('Supply between 1 and 100,000,000 nodes');
+    if (!Number.isSafeInteger(n) || n < 1 || n > 200000000)
+      throw new RangeError('Supply between 1 and 200,000,000 nodes');
     if (positions !== undefined && (!(positions instanceof Float32Array) || positions.length !== 2*n))
       throw new TypeError('Expected two Float32 coordinates per node');
     let ids, index, labels;

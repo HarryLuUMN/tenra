@@ -4,7 +4,7 @@ Start with [explicit networks](network/) for ordinary graphs. The tree experimen
 
 | Study | What it measures | Evidence |
 | --- | --- | --- |
-| [Network](network/) | Full solver with either neighborhood drawing or a full density view, up to 100M vertices and 200M input edges | [Local view](network/results/detail.json) · [Full view](network/results/monochrome.json) |
+| [Network](network/) | Full solver with either neighborhood drawing or a full density view, up to 200M vertices and 400M input edges | [200M navigation](network/results/scale.json) · [Local view](network/results/detail.json) · [Full view](network/results/monochrome.json) |
 | [Tree](tree/) | WebGPU simulation and edge projection on a 100M-node binary tree | [Full edges](tree/results/full.json) · [Level of detail](tree/results/lod.json) |
 | [Version comparisons](compare/) | Paired layout, rendering, interaction and graph construction runs | [Raw samples](compare/results/) |
 | [GPU grid](gpu-grid/) | Grid and Barnes–Hut layout speed and numerical checks | [Validation](gpu-grid/results/validation.json) |

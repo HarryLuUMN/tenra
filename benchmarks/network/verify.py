@@ -4,16 +4,16 @@ import json
 import math
 
 root = Path(__file__).parent / "results"
-def verify(data, label=None):
-    assert data["n"] == 100_000_000
+def verify(data, label=None, n=100_000_000, navigate=False):
+    assert data["n"] == n
     assert (data["w"],data["h"]) == (1200,800)
-    assert data["m"] == (200_000_000 if data['kind']=='hubs' else 100_000_000)
+    assert data["m"] == (2*n if data['kind']=='hubs' else n)
     assert len(data['referenceMaxErrors']) == 4 and max(data['referenceMaxErrors']) <= 1.1/32767
-    assert data["frames"] == 120 and len(data["trials"]) == 9
+    assert data["frames"] == 120 and len(data["trials"]) == (3 if navigate else 9)
     checks = [data["first"]]
-    scenes = ('overview','camera','force')
+    scenes = ('camera',) if navigate else ('overview','camera','force')
     for i,t in enumerate(data["trials"]):
-        assert t["scene"] == scenes[(i//3+i%3)%3]
+        assert t["scene"] == scenes[(i//3+i%3)%len(scenes)]
         for key in ("times","completed","raf"):
             a=t[key]
             assert len(a)==120 and all(x<=y for x,y in zip(a,a[1:]))
@@ -22,7 +22,7 @@ def verify(data, label=None):
         assert all(x<=y for x,y in zip(t["times"],t["completed"]))
         checks.append(t["check"])
     for i,c in enumerate(checks):
-        assert c["frame"] == 1+141*i
+        assert c["frame"] == 1+(21 if navigate else 141)*i
         assert c["mass"]==data["n"]
         assert c["incidences"]==2*data["m"]
         assert 0<c["moved"]<=c["mass"] and c["occupied"]>0
@@ -83,3 +83,21 @@ if __name__=='__main__':
         assert local[k]==viewers['0f1c197'][k]
     checks=verify(local,'local')
     assert checks==final['hubs'], 'Local view changed the full-network simulation audits'
+
+    scale=json.loads((root/'scale.json').read_text())
+    heading()
+    for key in ('100000000','200000000','nav-200000000'):
+        x=scale[key]
+        navigate=key.startswith('nav-')
+        assert x.get('navigate',False)==navigate and x['demo'] and x['kind']=='hubs'
+        assert x['displayEdges']==32768 and x['seed']==42 and x['queueDepth']==2
+        verify(x,key,int(key.split('-')[-1]),navigate)
+    for key in ('ui-first','ui'):
+        x=scale[key]
+        t,e=x['t'],x['events']
+        assert not x['hidden'] and len(e)==180 and x['n']==200000000 and x['m']==400000000
+        gaps=sorted(b-a for a,b in zip(t,t[1:]))
+        resume=next(v for v in x['ticks'] if v>e[-1])-e[-1]
+        print(key,'redraw/s, first, p95, max, resume (ms):',
+              *(round(v,2) for v in (1000*len(gaps)/(t[-1]-t[0]),t[0]-e[0],
+                                     gaps[math.ceil(.95*len(gaps))-1],max(gaps),resume)))

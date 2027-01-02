@@ -6,6 +6,22 @@
 
 **Apple M4 Pro, 24 GiB, Edge 159, WebGPU Metal 3, 1200 × 800.** The older tree implementation at b11493e derives parents and children from IDs. Here, three configurations cover two explicit undirected edge lists. All link incidences enter each spring step. Physical display refresh is not measured.
 
+## 200M navigation
+
+[Raw samples](results/scale.json) · [Loading revision](https://github.com/HarryLuUMN/tenra/commit/35b2372) · [Navigation revision](https://github.com/HarryLuUMN/tenra/commit/33258be)
+
+On the same M4 Pro setup, run `run.html?kind=hubs&demo&frames=120&runs=3&n=200000000` and repeat with n=100000000. Add `&navigate` for camera-only measurements. Each window starts with 20 simulation steps. The camera-only windows then hold positions for 120 redraws. Each audit advances one step. The two sizes use seed 42, two undirected edges per vertex, full density and 32,768 sampled lines. Run `python3 verify.py` to recompute the tables.
+
+| Workload | Pooled completions/s | p95 gap (ms) | Max gap (ms) |
+|---|---:|---:|---:|
+| 100M camera with layout | 39.94 | 27.4 | 138.9 |
+| 200M camera with layout | 17.43 | 65.4 | 70.2 |
+| 200M camera with fixed positions | 83.95 | 13.2 | 39.3 |
+
+The 200M setup took 15.18 s including 6.29 s for generation and 5.00 s for indexing. These two operations block the page for this input. All ten full-run audits counted 200M vertices and 800M adjacency entries. Full layout across all scenes averaged 18.86 updates/s.
+
+Two additional viewer trials used a 1200 × 800 continuous force graph with the same input. After 1.5 s, dispatch 180 synthetic wheel events (alternate direction every eight events) and pan by (sin(i), cos(i)) at requested 16 ms intervals. Record performance.now() for inputs, redrawFrame completion callbacks and tick events, allowing 700 ms for recovery. The first run overlapped package checks. The second ran separately. The first camera completion followed the first input by 150.3 and 120.6 ms respectively. Redraw rates between first and last callbacks were 72.58 and 81.61/s, with 13 ms p95 gaps and maxima of 543.7 and 167.2 ms. The first subsequent simulation tick arrived 113.1 and 116.5 ms after the last input. These short tests include stalls and do not measure physical presentation or guarantee smooth motion.
+
 ## Neighborhood inspection
 
 [Viewer](https://github.com/HarryLuUMN/tenra-gallery/blob/main/network.html) · [Raw timings](results/detail.json) · [Rendering revision](https://github.com/HarryLuUMN/tenra/commit/0e1031c)

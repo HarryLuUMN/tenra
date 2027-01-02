@@ -495,9 +495,9 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         if(failure)throw failure;
         return {frame,mass:mass.reduce((x,y)=>x+y,0),incidences:counts.reduce((x,y)=>x+y,0),occupied,peak,moved,border};
       }
-      async function paced(cb,paintFrame=true){
+      async function paced(cb,paintFrame=true,advance=true){
         await pending;
-        tick(false,true,paintFrame);
+        tick(false,advance,paintFrame);
         pending=tail;
         tail=queue.onSubmittedWorkDone();
         if(cb)tail.then(cb);
@@ -514,7 +514,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         }
         return out;
       }
-      return {camera,tick,audit,frame:paced,step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
+      return {camera,tick,audit,frame:paced,redrawFrame:cb=>paced(cb,true,false),step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
         neighborhoods:detail.map(p=>({root:p.root,nodes:p.nodes.length,edges:p.edgeCount})),
         done:async()=>{assertOpen();await queue.onSubmittedWorkDone();assertOpen()},
         destroy(){if(!closed){closed=true;device.onuncapturederror=null;ctx.unconfigure?.();device.destroy()}},

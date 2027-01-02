@@ -25,8 +25,8 @@ global.document = {
     return c;
   }
 };
-let raf = 0;
-global.requestAnimationFrame = () => ++raf;
+let raf = 0, scheduled;
+global.requestAnimationFrame = cb => { scheduled = cb; return ++raf; };
 global.cancelAnimationFrame = () => --raf;
 
 (async()=>{
@@ -103,6 +103,22 @@ global.cancelAnimationFrame = () => --raf;
     assert(gpu.running);
     gpu.destroy();
     assert.equal(disposed,1);
+    const draws = [];
+    fakeGPU.redraw = () => draws.push('draw');
+    fakeGPU.redrawFrame = async () => draws.push('navigate');
+    fakeGPU.frame = async () => draws.push('layout');
+    const large = T.createGraph(root,{nodeCount:200000000,layout:{type:'force',continuous:true}});
+    await large.ready;
+    draws.length = 0;
+    large.pan(3,4).zoom(2);
+    assert.deepEqual(draws,[]);
+    await scheduled();
+    large._run.navigateUntil = 0;
+    await scheduled();
+    assert.deepEqual(draws,['navigate','layout']);
+    large.pan(1,2).stop();
+    assert.equal(draws.at(-1),'draw');
+    large.destroy();
     T.networkGPU = () => new Promise(resolve => { release = resolve; });
     const pending = T.createGraph(root,{nodeCount:5,renderer:'webgpu'});
     await Promise.resolve();
@@ -110,7 +126,7 @@ global.cancelAnimationFrame = () => --raf;
     assert.equal(root.children.length,0);
     release(fakeGPU);
     await assert.rejects(pending.ready,/destroyed/);
-    assert.equal(disposed,2);
+    assert.equal(disposed,3);
   } finally {
     T.networkGPU = original;
   }

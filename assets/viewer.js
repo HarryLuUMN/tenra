@@ -295,12 +295,16 @@ function installViewer(T, env) {
       });
     }
 
-    _paint() {
+    _paint(navigating = false) {
       const s = this._current();
       const {x, y, scale} = this._camera;
       if (s.gpu) {
         const k = s.baseScale * scale;
         s.view.camera.set([-x/k, -y/k, k]);
+        if (navigating && this.running && s.data.n > 100000000) {
+          this._run.navigateUntil = performance.now() + 100;
+          return;
+        }
         s.view.redraw();
       } else {
         s.view.setCamera(scale, x, y);
@@ -384,6 +388,11 @@ function installViewer(T, env) {
       const next = async () => {
         if (run !== this._run) return;
         try {
+          if (performance.now() < run.navigateUntil) {
+            await scene.view.redrawFrame();
+            if (run === this._run) this._raf = requestAnimationFrame(next);
+            return;
+          }
           if (scene.gpu) await scene.view.frame();
           else {
             scene.view.motion.tick();
@@ -407,6 +416,7 @@ function installViewer(T, env) {
 
     stop() {
       if (this._running) cancelAnimationFrame(this._raf);
+      if (this._run?.navigateUntil > performance.now() && !this._destroyed) this._scene.view.redraw();
       this._running = false;
       this._run = null;
       return this;
@@ -445,7 +455,7 @@ function installViewer(T, env) {
       cam.x *= scale/cam.scale;
       cam.y *= scale/cam.scale;
       cam.scale = scale;
-      this._paint();
+      this._paint(true);
       this._emit('zoom', {scale});
       return this;
     }
@@ -455,7 +465,7 @@ function installViewer(T, env) {
       if (![dx, dy].every(Number.isFinite)) throw new RangeError('Expected finite pan offsets');
       this._camera.x += dx;
       this._camera.y += dy;
-      this._paint();
+      this._paint(true);
       return this;
     }
 

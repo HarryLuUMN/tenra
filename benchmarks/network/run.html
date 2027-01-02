@@ -83,16 +83,19 @@ try {
     data.detail=network.neighborhoods[0];
     network.select(0);
   }
+  const navigate=args.has('navigate');
+  if(navigate)data.navigate=true;
   data.first=await audit();
   data.trials=[];
   for(let r=0;r<Number(args.get('runs')||1);r++){
-    const scenes=frames<40?['overview']:['overview','camera','force'];
+    const scenes=navigate?['camera']:frames<40?['overview']:['overview','camera','force'];
     for(let j=0;j<scenes.length;j++){
       const scene=scenes[(j+r)%scenes.length];
       paint('Measuring '+scene+' · '+(r+1));
       cam.set(fit);
       for(let i=0;i<(frames<40?3:20);i++){await nextFrame();await network.frame()}
       await network.done();
+      const render=navigate?network.redrawFrame:network.frame;
       const times=[],completed=[],raf=[];
       const begin=performance.now();
       for(let i=0;i<frames;i++){
@@ -110,7 +113,7 @@ try {
           cam[6]=(cam[2]/90)**2;
           cam[7]=0.18;
         }
-        await network.frame(()=>completed.push(performance.now()-begin));
+        await render(()=>completed.push(performance.now()-begin));
         times.push(performance.now()-begin);
         raf.push(stamp-begin);
       }

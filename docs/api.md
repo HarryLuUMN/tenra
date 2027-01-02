@@ -79,6 +79,8 @@ view.redraw();
 | `await view.done()` | Wait for submitted GPU work to complete. |
 | `view.destroy()` | Release the device after stopping the animation loop. |
 
+For WebGPU graphs above 100 million nodes, the continuous viewer holds positions fixed during pan and zoom and resumes layout 100 ms after the last input. Camera redraws do not emit simulation ticks. Direct networkGPU callers can use `await view.redrawFrame(onComplete)` for a paced redraw without integration, then return to `await view.frame()`.
+
 The explicit network solver integrates every edge. It estimates long-range repulsion from up to 4,096 sources. The full view samples up to 32,768 lines by default. Use `edgeBudget` to adjust the display limit. See the [algorithm and memory notes](../benchmarks/network/README.md#api) and [example notebook](https://github.com/HarryLuUMN/tenra-gallery/blob/main/examples/Network.ipynb).
 
 ## How the engine works

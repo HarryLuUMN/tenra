@@ -2092,9 +2092,9 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         if(failure)throw failure;
         return {frame,mass:mass.reduce((x,y)=>x+y,0),incidences:counts.reduce((x,y)=>x+y,0),occupied,peak,moved,border};
       }
-      async function paced(cb,paintFrame=true){
+      async function paced(cb,paintFrame=true,advance=true){
         await pending;
-        tick(false,true,paintFrame);
+        tick(false,advance,paintFrame);
         pending=tail;
         tail=queue.onSubmittedWorkDone();
         if(cb)tail.then(cb);
@@ -2111,7 +2111,7 @@ struct Dot { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
         }
         return out;
       }
-      return {camera,tick,audit,frame:paced,step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
+      return {camera,tick,audit,frame:paced,redrawFrame:cb=>paced(cb,true,false),step:()=>paced(undefined,false),positionsAt,select,fit,redraw:()=>tick(false,false),
         neighborhoods:detail.map(p=>({root:p.root,nodes:p.nodes.length,edges:p.edgeCount})),
         done:async()=>{assertOpen();await queue.onSubmittedWorkDone();assertOpen()},
         destroy(){if(!closed){closed=true;device.onuncapturederror=null;ctx.unconfigure?.();device.destroy()}},
@@ -2962,12 +2962,16 @@ function installViewer(T, env) {
       });
     }
 
-    _paint() {
+    _paint(navigating = false) {
       const s = this._current();
       const {x, y, scale} = this._camera;
       if (s.gpu) {
         const k = s.baseScale * scale;
         s.view.camera.set([-x/k, -y/k, k]);
+        if (navigating && this.running && s.data.n > 100000000) {
+          this._run.navigateUntil = performance.now() + 100;
+          return;
+        }
         s.view.redraw();
       } else {
         s.view.setCamera(scale, x, y);
@@ -3051,6 +3055,11 @@ function installViewer(T, env) {
       const next = async () => {
         if (run !== this._run) return;
         try {
+          if (performance.now() < run.navigateUntil) {
+            await scene.view.redrawFrame();
+            if (run === this._run) this._raf = requestAnimationFrame(next);
+            return;
+          }
           if (scene.gpu) await scene.view.frame();
           else {
             scene.view.motion.tick();
@@ -3074,6 +3083,7 @@ function installViewer(T, env) {
 
     stop() {
       if (this._running) cancelAnimationFrame(this._raf);
+      if (this._run?.navigateUntil > performance.now() && !this._destroyed) this._scene.view.redraw();
       this._running = false;
       this._run = null;
       return this;
@@ -3112,7 +3122,7 @@ function installViewer(T, env) {
       cam.x *= scale/cam.scale;
       cam.y *= scale/cam.scale;
       cam.scale = scale;
-      this._paint();
+      this._paint(true);
       this._emit('zoom', {scale});
       return this;
     }
@@ -3122,7 +3132,7 @@ function installViewer(T, env) {
       if (![dx, dy].every(Number.isFinite)) throw new RangeError('Expected finite pan offsets');
       this._camera.x += dx;
       this._camera.y += dy;
-      this._paint();
+      this._paint(true);
       return this;
     }
 

@@ -155,6 +155,7 @@ export interface NetworkView extends GPUView {
   readonly neighborhoods: Array<{root:number;nodes:number;edges:number}>
   tick(audit?:boolean,advance?:boolean,paintFrame?:boolean):void
   frame(onComplete?:()=>void,paintFrame?:boolean):Promise<void>
+  redrawFrame(onComplete?:()=>void):Promise<void>
   step():Promise<void>
   positionsAt(count:number):Promise<Float32Array>
   select(index:number|null):void

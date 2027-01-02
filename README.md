@@ -19,6 +19,8 @@
   <a href="LICENSE">MIT</a>
 </p>
 
+Tenra is a JavaScript library for exploring graphs in the browser. Drag individual nodes, compute a force-directed layout for another renderer, or explore a large network as a density map. The largest [recorded WebGPU run](benchmarks/network/#200m-navigation) processed **200 million nodes and 400 million undirected edges** on a 24 GiB Apple M4 Pro.
+
 ## Install
 
 ```sh
@@ -48,6 +50,16 @@ await graph.step(12)
 Drag a node to resume the layout. Call `graph.destroy()` when the host unmounts. Server imports are safe. Mount the viewer on the client.
 
 [Data formats](https://harryluumn.github.io/tenra/#data) · [Events and plugins](https://harryluumn.github.io/tenra/#events) · [React and Vue](https://harryluumn.github.io/tenra/#frameworks) · [Renderer limits](https://harryluumn.github.io/tenra/#limits)
+
+## Choosing an engine
+
+| Goal | API | How it works |
+|---|---|---|
+| Inspect nodes and edges | `createGraph` | Use Canvas 2D, WebGL2 or the WebAssembly rasterizer for individual nodes. The C force solver uses WebAssembly SIMD when available. |
+| Compute coordinates for another view | `layoutGPU` or `createLayoutGPU` | WebGPU compute shaders written in WGSL estimate repulsion on a multilevel grid. Reuse a session for repeated layout steps. |
+| Explore a large network | `networkGPU` | Keep positions and adjacency on the GPU. Switch between a density overview and sampled neighborhoods. |
+
+With automatic settings, `createGraph` selects the WebGPU network view at one million nodes. That view supports pan and zoom but omits individual node picking, labels and arrowheads. See the [API guide](docs/api.md) for input formats and renderer options.
 
 ## Plain HTML
 
@@ -84,7 +96,23 @@ Each node has an `x, y` pair. Each edge connects two zero-based node indices. Dr
 
 ## Performance
 
-On an M4 Pro, the [100M-node study](benchmarks/network/) used a synthetic network with 200M undirected edges. Both views updated the complete layout. The neighborhood view drew 64 nodes and 70 links. The overview counted every visible node into a density image and drew 32,768 sampled links. The report lists startup time, completed updates per second and frame intervals for each run.
+### Large networks
+
+On an Apple M4 Pro with 24 GiB of unified memory, we measured pan and zoom on synthetic networks in Edge 159 at 1200 × 800. Each layout step processed every edge. The overview counted all visible nodes into a density image and drew 32,768 sampled edges.
+
+| Nodes | Undirected edges | During pan and zoom | GPU completions/s | p95 interval |
+|---:|---:|---|---:|---:|
+| 100M | 200M | Update layout and redraw | 39.94 | 27.4 ms |
+| 200M | 400M | Update layout and redraw | 17.43 | 65.4 ms |
+| 200M | 400M | Redraw with positions fixed | 83.95 | 13.2 ms |
+
+Above 100M nodes, the continuous viewer holds positions fixed as you pan or zoom and resumes layout 100 ms after the last input. These rates measure GPU work completion, not display refresh. In two separate viewer trials, the first camera redraw took 121–150 ms after input.
+
+The 200M run took 15.18 seconds to initialize and required a 3.2 GB storage binding. Generation and indexing blocked the page during setup. Check your device limits before trying the [benchmark](benchmarks/network/#200m-navigation). The [downloadable demo](https://raw.githubusercontent.com/HarryLuUMN/tenra-gallery/main/network.html) starts at 100M nodes.
+
+### Force-directed layout
+
+In [paired tests against an earlier Tenra version](benchmarks/compare/), the WebGPU Grid32 solver cut a 300-step layout of 94,893 nodes from 205.50 to 127.65 ms. On a separate 50,000-node graph, Morton ordering and SIMD reduced a WebAssembly force step from 23.03 to 11.62 ms.
 
 [Results by workload](benchmarks/) · [Optimization history in Chinese](benchmarks/optimization-history.md)
 
